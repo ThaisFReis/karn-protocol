@@ -60,42 +60,53 @@ pub enum TreasuryError {
 pub struct TreasuryContract;
 
 // Contract events (Soroban SDK >= 25).
+// Note: enum-based #[contractevent] is broken in soroban-sdk-macros 25.3.0; using struct-based.
 #[contractevent]
-pub enum TreasuryEvent {
-    GovernorUpdate {
-        new_governor: Address,
-    },
-    Deposit {
-        #[topic]
-        receiver: Address,
-        shares: i128,
-    },
-    Transfer {
-        #[topic]
-        receiver: Address,
-        amount: i128,
-    },
-    LabFunded {
-        #[topic]
-        lab_id: u32,
-        funder: Address,
-        total_amount: i128,
-    },
-    ScholarshipReleased {
-        #[topic]
-        lab_id: u32,
-        #[topic]
-        member: Address,
-        amount: i128,
-    },
-    ScholarshipWithdrawn {
-        #[topic]
-        member: Address,
-        amount: i128,
-    },
-    ContractUpgraded {
-        new_wasm_hash: BytesN<32>,
-    },
+pub struct TreasuryGovernorUpdate {
+    pub new_governor: Address,
+}
+
+#[contractevent]
+pub struct Deposit {
+    #[topic]
+    pub receiver: Address,
+    pub shares: i128,
+}
+
+#[contractevent]
+pub struct Transfer {
+    #[topic]
+    pub receiver: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct LabFunded {
+    #[topic]
+    pub lab_id: u32,
+    pub funder: Address,
+    pub total_amount: i128,
+}
+
+#[contractevent]
+pub struct ScholarshipReleased {
+    #[topic]
+    pub lab_id: u32,
+    #[topic]
+    pub member: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct ScholarshipWithdrawn {
+    #[topic]
+    pub member: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct TreasuryContractUpgraded {
+    pub new_wasm_hash: BytesN<32>,
 }
 
 #[contractimpl]
@@ -126,7 +137,7 @@ impl TreasuryContract {
         let governor = get_governor(&env).ok_or(TreasuryError::NotInitialized)?;
         governor.require_auth();
         set_governor(&env, &new_governor);
-        TreasuryEvent::GovernorUpdate { new_governor }.publish(&env);
+        TreasuryGovernorUpdate { new_governor }.publish(&env);
         Ok(())
     }
 
@@ -161,7 +172,7 @@ impl TreasuryContract {
 
         extend_instance_ttl(&env);
 
-        TreasuryEvent::Deposit { receiver, shares }.publish(&env);
+        Deposit { receiver, shares }.publish(&env);
 
         Ok(())
     }
@@ -261,7 +272,7 @@ impl TreasuryContract {
 
         extend_instance_ttl(&env);
 
-        TreasuryEvent::Transfer { receiver, amount }.publish(&env);
+        Transfer { receiver, amount }.publish(&env);
 
         release_lock(&env);
         Ok(())
@@ -316,7 +327,7 @@ impl TreasuryContract {
 
         extend_instance_ttl(&env);
 
-        TreasuryEvent::LabFunded {
+        LabFunded {
             lab_id: new_lab_id,
             funder,
             total_amount,
@@ -355,7 +366,7 @@ impl TreasuryContract {
 
         extend_instance_ttl(&env);
 
-        TreasuryEvent::ScholarshipReleased {
+        ScholarshipReleased {
             lab_id,
             member,
             amount: scholarship_amount,
@@ -408,7 +419,7 @@ impl TreasuryContract {
 
         extend_instance_ttl(&env);
 
-        TreasuryEvent::ScholarshipWithdrawn { member, amount }.publish(&env);
+        ScholarshipWithdrawn { member, amount }.publish(&env);
 
         Ok(())
     }
@@ -422,7 +433,7 @@ impl TreasuryContract {
         env.deployer()
             .update_current_contract_wasm(new_wasm_hash.clone());
 
-        TreasuryEvent::ContractUpgraded { new_wasm_hash }.publish(&env);
+        TreasuryContractUpgraded { new_wasm_hash }.publish(&env);
 
         extend_instance_ttl(&env);
         Ok(())

@@ -21,4 +21,10 @@ pub enum ValocracyError {
     MintNotAuthorized = 13,
     BadgeNotMintable = 14,
     ReentrancyDetected = 15,
+    /// Guardian is not authorized to mint badges in the requested domain (track_id)
+    GuardianTrackUnauthorized = 16,
+    /// Activity crediting is globally paused by the circuit breaker
+    ActivityCreditPaused = 17,
+    /// Caller is not a registered credit authority for the requested track
+    CreditAuthorityUnauthorized = 18,
 }

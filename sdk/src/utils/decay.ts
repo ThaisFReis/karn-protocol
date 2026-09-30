@@ -1,44 +1,56 @@
 /**
- * Client-side Mana decay calculation
+ * Client-side Mana decay calculation (v2)
+ *
+ * Matches the on-chain calculate_mana function with three components:
+ *   Mana = MemberFloor(5)
+ *        + CredentialBonus  (credential_level decays over 180 days)
+ *        + ActivityBonus    (activity_level decays over 90 days)
  */
 
-const MEMBER_FLOOR = 5;
-const VACANCY_PERIOD = 15552000; // 180 days in seconds
+export const MEMBER_FLOOR = 5;
+export const VACANCY_PERIOD = 15_552_000; // 180 days in seconds
+export const ACTIVITY_PERIOD = 7_776_000; // 90 days in seconds
 
 /**
- * Calculate current Mana based on level and last activity
+ * Calculate current Mana based on credential and activity levels with decay.
  *
- * Formula: Mana = floor + bonus
- * - floor = MEMBER_FLOOR (fixed constant, e.g. 5)
- * - extra_level = level - floor
- * - bonus = (extra_level * time_remaining) / VACANCY_PERIOD
- *
- * @param level Total level (including permanent)
- * @param permanentLevel Permanent level (Founder badge)
- * @param expiry Expiry timestamp (Unix seconds)
- * @param currentTimestamp Current timestamp (Unix seconds)
- * @returns Current Mana
+ * @param credentialLevel    Formal badge voting power (from NFT badges)
+ * @param permanentLevel     Permanent power used after credential expiry (e.g. Founder badge)
+ * @param credentialExpiry   Unix timestamp when credential decay completes
+ * @param activityLevel      Activity-based reputation from recurring contributions
+ * @param activityExpiry     Unix timestamp when activity decay completes
+ * @param currentTimestamp   Current Unix timestamp (seconds)
+ * @returns Current Mana as an integer
  */
 export function calculateMana(
-  level: number,
+  credentialLevel: number,
   permanentLevel: number,
-  expiry: number,
+  credentialExpiry: number,
+  activityLevel: number,
+  activityExpiry: number,
   currentTimestamp: number
 ): number {
-  // 1. Calculate decaying portion
-  const decayingLevel = Math.max(0, level - permanentLevel);
+  const floor = MEMBER_FLOOR;
 
-  
-  // 2. Calculate time remaining
-  const timeRemaining = Math.max(0, expiry - currentTimestamp);
-  
-  // 3. Calculate bonus
-  // Use Math.floor to match integer arithmetic
-  // bonus = (DecayingLevel * TimeRemaining) / VacancyPeriod
-  const bonus = Math.floor((decayingLevel * timeRemaining) / VACANCY_PERIOD);
-  
-  // 4. Default floor logic
-  // Contract: Mana = MemberFloor + bonus + PermanentLevel
+  // Credential bonus: extra beyond floor decays over 180 days
+  let credentialBonus: number;
+  if (currentTimestamp < credentialExpiry) {
+    const extra = Math.max(0, credentialLevel - floor);
+    const timeRemaining = credentialExpiry - currentTimestamp;
+    credentialBonus = Math.floor((extra * timeRemaining) / VACANCY_PERIOD);
+  } else if (permanentLevel > 0) {
+    // After credential expiry, permanent level is preserved
+    credentialBonus = permanentLevel;
+  } else {
+    credentialBonus = 0;
+  }
 
-  return MEMBER_FLOOR + bonus + permanentLevel;
+  // Activity bonus: full activity_level decays over 90 days
+  let activityBonus = 0;
+  if (activityLevel > 0 && currentTimestamp < activityExpiry) {
+    const timeRemaining = activityExpiry - currentTimestamp;
+    activityBonus = Math.floor((activityLevel * timeRemaining) / ACTIVITY_PERIOD);
+  }
+
+  return floor + credentialBonus + activityBonus;
 }

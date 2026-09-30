@@ -63,7 +63,14 @@ fn create_full_init_args(env: &Env) -> (u64, Vec<u64>, Vec<u64>, Vec<String>, u6
     ];
     let leadership_valor_id = 10;
     let signer = BytesN::from_array(env, &[0; 32]);
-    (member_valor_id, ids, rarities, metadatas, leadership_valor_id, signer)
+    (
+        member_valor_id,
+        ids,
+        rarities,
+        metadatas,
+        leadership_valor_id,
+        signer,
+    )
 }
 
 fn create_genesis_members(env: &Env) -> Vec<Address> {
@@ -202,13 +209,11 @@ fn test_mana_calculation_credential_only() {
 
     // Half time decayed: floor=5, extra=95, bonus=47, total=5+47=52
     let half_time = current_time + VACANCY_PERIOD / 2;
-    let mana_half =
-        ValocracyContract::calculate_mana(credential_level, 0, expiry, 0, 0, half_time);
+    let mana_half = ValocracyContract::calculate_mana(credential_level, 0, expiry, 0, 0, half_time);
     assert_eq!(mana_half, 52);
 
     // Expired credential → floor only
-    let mana_expired =
-        ValocracyContract::calculate_mana(credential_level, 0, expiry, 0, 0, expiry);
+    let mana_expired = ValocracyContract::calculate_mana(credential_level, 0, expiry, 0, 0, expiry);
     assert_eq!(mana_expired, MEMBER_FLOOR);
 
     // After expiry
@@ -727,9 +732,9 @@ fn test_set_valor_with_track() {
 
     client.set_valor(
         &25u64,
-        &30u64,  // rarity
-        &15u64,  // secondary_rarity
-        &1u64,   // track_id = Tech
+        &30u64, // rarity
+        &15u64, // secondary_rarity
+        &1u64,  // track_id = Tech
         &String::from_str(&env, "Solidity Developer"),
     );
 

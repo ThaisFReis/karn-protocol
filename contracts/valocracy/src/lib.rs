@@ -16,16 +16,44 @@ use soroban_sdk::{
 
 use errors::ValocracyError;
 use storage::{
-    extend_instance_ttl, get_governor, get_member_valor_id, get_signer, get_token_owner,
-    get_token_valor_id, get_total_supply, get_treasury, get_user_stats, get_valor, is_initialized,
-    is_nonce_used, remove_token_owner, remove_token_valor_id, set_governor, set_initialized,
-    set_member_valor_id, set_nonce_used, set_signer, set_token_owner, set_token_valor_id,
-    set_total_supply, set_treasury, set_user_stats, set_valor,
+    extend_instance_ttl,
+    get_credit_authority_tracks,
+    get_credit_window,
+    get_governor,
     // Guardian / credit-authority / circuit-breaker helpers
-    get_guardian_tracks, is_guardian_authorized_for_track, remove_guardian_tracks,
-    set_guardian_tracks, get_credit_authority_tracks, is_credit_authority_for_track,
-    remove_credit_authority, set_credit_authority_tracks, get_credit_window, set_credit_window,
-    is_credit_paused, set_credit_paused,
+    get_guardian_tracks,
+    get_member_valor_id,
+    get_signer,
+    get_token_owner,
+    get_token_valor_id,
+    get_total_supply,
+    get_treasury,
+    get_user_stats,
+    get_valor,
+    is_credit_authority_for_track,
+    is_credit_paused,
+    is_guardian_authorized_for_track,
+    is_initialized,
+    is_nonce_used,
+    remove_credit_authority,
+    remove_guardian_tracks,
+    remove_token_owner,
+    remove_token_valor_id,
+    set_credit_authority_tracks,
+    set_credit_paused,
+    set_credit_window,
+    set_governor,
+    set_guardian_tracks,
+    set_initialized,
+    set_member_valor_id,
+    set_nonce_used,
+    set_signer,
+    set_token_owner,
+    set_token_valor_id,
+    set_total_supply,
+    set_treasury,
+    set_user_stats,
+    set_valor,
 };
 use types::{CreditWindow, UserStats, Valor};
 
@@ -366,8 +394,7 @@ impl ValocracyContract {
 
         let valor = get_valor(&env, valor_id).ok_or(ValocracyError::NonExistentValor)?;
 
-        if valor.track_id == 0
-            || !is_guardian_authorized_for_track(&env, &guardian, valor.track_id)
+        if valor.track_id == 0 || !is_guardian_authorized_for_track(&env, &guardian, valor.track_id)
         {
             return Err(ValocracyError::GuardianTrackUnauthorized);
         }
@@ -480,7 +507,7 @@ impl ValocracyContract {
         };
 
         if effective_amount > 0 {
-            stats.activity_level = stats.activity_level + effective_amount;
+            stats.activity_level += effective_amount;
             stats.activity_expiry = current_time + ACTIVITY_PERIOD;
             set_user_stats(&env, &account, &stats);
         }
@@ -737,13 +764,21 @@ impl ValocracyContract {
     pub fn expiry_of(env: Env, account: Address) -> u64 {
         let expiry = get_user_stats(&env, &account).map_or(0, |s| s.credential_expiry);
         let current_time = env.ledger().timestamp();
-        if expiry > current_time { expiry } else { 0 }
+        if expiry > current_time {
+            expiry
+        } else {
+            0
+        }
     }
 
     pub fn activity_expiry_of(env: Env, account: Address) -> u64 {
         let expiry = get_user_stats(&env, &account).map_or(0, |s| s.activity_expiry);
         let current_time = env.ledger().timestamp();
-        if expiry > current_time { expiry } else { 0 }
+        if expiry > current_time {
+            expiry
+        } else {
+            0
+        }
     }
 
     pub fn primary_track_id_of(env: Env, account: Address) -> Option<u64> {

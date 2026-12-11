@@ -185,6 +185,25 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 
 ---
 
+### F-22 · confirmed · major · `ctg inspect` does not compare the on-chain code with the artifact
+
+- **Command:** `ctg inspect valocracy --network testnet` right after the upgrade (`docs/evidence/post-upgrade-20261211-1.txt`).
+- **Docs say:** "Compare deployed on-chain state with local artifacts".
+- **Actual:** it printed the artifact's WASM hash, `On-chain: reachable — Contract interface reachable on network.`, and `Local WASM: matches artifact`. The comparison is local build against artifact; it never reads the hash of the code that is on the network.
+- **Why it matters:** after an upgrade, "is the new code live" is the question. A failed or partial upgrade would still print `reachable` and `matches artifact`.
+- **Independent check used:** `stellar contract fetch --id <valocracy>` and `sha256sum`: the on-chain WASM was `f0cd29fa…`, equal to the local build (`docs/evidence/onchain-and-horizon-20261211-1.txt`).
+- **Suggestion:** have `inspect` fetch the on-chain WASM hash and report a mismatch.
+
+### F-23 · confirmed · praise · `ctg upgrade` with `--expected-hash` worked in one command, in about 11 seconds
+
+- **Command:** `ctg upgrade valocracy --network testnet --source karn-ops --expected-hash f0cd29fa…` (`docs/evidence/upgrade-20261211-1.txt`).
+- **Actual:** `Upgrade complete`, exit 0, 11 seconds. The contract ID did not change, `total_supply`, `governor` and `treasury` kept their values, and the new `version()` returned `"2.1.0"`.
+- **Good:** the artifacts file gained a `history` entry with the previous WASM hash, `upgradeType: "in-place"`, the git commit, the rustc and Caatinga versions, and a checksum. `ctg status --strict` exited 0 with the new hash.
+- **Cost, from Horizon:** the upload transaction was charged 44,228,014 stroops (about 4.42 XLM) against the simulated 50,860,142, so the simulation was an upper bound (about 15% high). The `upgrade` call itself was charged 4,447 stroops.
+- **Still missing:** the transaction hashes are not printed (F-20); these came from Horizon.
+
+---
+
 ## Template for new entries
 
 ```

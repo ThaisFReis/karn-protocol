@@ -1,0 +1,14 @@
+# ctg upgrade valocracy, operator instance, testnet, 2026-12-11
+started 2026-12-11T23:01:42Z
+ℹ Network: testnet (flag)
+✔ Upgrade complete
+ℹ Contract: valocracy
+ℹ Contract ID: <valocracy>
+ℹ WASM hash: f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf
+ℹ Artifacts updated: /home/dalekthai/Documentos/Workspace/Karn/protocol/karn-protocol/deploy/operator/caatinga.artifacts.json
+
+real	0m10,990s
+user	0m2,255s
+sys	0m0,637s
+exit=0
+finished 2026-12-11T23:01:53Z

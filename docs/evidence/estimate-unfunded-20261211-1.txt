@@ -1,0 +1,17 @@
+# ctg estimate deploy valocracy, unfunded source karn-ops, 2026-12-11
+ℹ Network: testnet (flag)
+Warning: Stellar CLI 28.1.0 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Deploy cost estimate failed for "valocracy".
+
+  Code: CAATINGA_ESTIMATE_FAILED
+
+  Hint: ℹ️  Deploying contract using wasm hash 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+❌ error: Account not found: G...REDACTED
+──────────────────────────────────────────────────
+
+exit=1

@@ -1,0 +1,24 @@
+# fund karn-ops via friendbot + estimate deploy x3, 2026-12-11
+✅ Account karn-ops funded on "Test SDF Network ; September 2015"
+fund exit=0
+--- estimate valocracy
+ℹ Network: testnet (flag)
+ℹ Deploy estimate: valocracy
+ℹ WASM: contracts/target/wasm32v1-none/release/valocracy.wasm
+⚠ Fee estimate unavailable: Command failed: stellar tx simulate --source-account karn-ops --network testnet <XDR omitted>
+⚠ Fee estimate unavailable — simulation did not produce a parseable transaction fee.
+exit=0
+--- estimate governor
+ℹ Network: testnet (flag)
+ℹ Deploy estimate: governor
+ℹ WASM: contracts/target/wasm32v1-none/release/governor.wasm
+⚠ Fee estimate unavailable: Command failed: stellar tx simulate --source-account karn-ops --network testnet <XDR omitted>
+⚠ Fee estimate unavailable — simulation did not produce a parseable transaction fee.
+exit=0
+--- estimate treasury
+ℹ Network: testnet (flag)
+ℹ Deploy estimate: treasury
+ℹ WASM: contracts/target/wasm32v1-none/release/treasury.wasm
+⚠ Fee estimate unavailable: Command failed: stellar tx simulate --source-account karn-ops --network testnet <XDR omitted>
+⚠ Fee estimate unavailable — simulation did not produce a parseable transaction fee.
+exit=0

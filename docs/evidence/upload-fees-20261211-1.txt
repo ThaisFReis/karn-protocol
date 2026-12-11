@@ -1,0 +1,4 @@
+# upload fee from simulation (stroops; 1 XLM = 10,000,000), karn-ops, 2026-12-11
+valocracy: fee=50716299 resource_fee=50716199
+governor: fee=25244829 resource_fee=25244729
+treasury: fee=29656315 resource_fee=29656215

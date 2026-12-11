@@ -1,0 +1,169 @@
+# Caatinga friction log: Karn Protocol
+
+Project: `karn-protocol` (three Soroban contracts: `valocracy`, `governor`, `treasury`), moved from hand-written shell scripts to Caatinga.
+Track: Production-Grade Soroban. Caatinga CLI under test: 3.14.1 (clone at `74b2578`). Stellar CLI 28.1.0, rustc 1.97.1.
+
+How to read this log:
+
+- **Status** `confirmed` means it happened while running the tool, with the command and output kept in `docs/evidence/`. `from-docs` means it was found by reading the documentation or source and has not been run yet; it stays here only until it is confirmed or dropped.
+- Entries are never rewritten after the fact. A wrong entry gets a follow-up line.
+- No number appears here unless it came from a recorded run.
+
+Severity: **blocker** (cannot proceed without a workaround), **major** (workaround costs real time), **minor** (confusing or rough, no workaround needed), **praise** (worked better than expected).
+
+---
+
+## Entries
+
+### F-01 · from-docs · major · Upgrade of contracts governed by another contract
+
+- **Context:** In Karn, `valocracy.upgrade` and `treasury.upgrade` require auth from the stored `governor` address, and `governor.upgrade` requires the governor contract's own auth (only reachable through an executed proposal).
+- **What the docs say:** `ctg upgrade` uploads the WASM and invokes `upgrade(new_wasm_hash)` signed by the identity in `--source`, "admin-gated" (`docs/tutorials/contract-upgrade.md`, `docs/deploy-upgrade-spec.md`; the entrypoint name is fixed).
+- **Gap:** An identity cannot sign for a contract address, so the in-place command cannot upgrade a contract whose upgrade authority is another contract. The docs do not describe a governed-upgrade path.
+- **Plan:** test both paths. A: upgrade by governance proposal (`Action { valocracy, "upgrade", [hash] }`, vote, `execute`). B: a deployment where the authority is an account, using `ctg upgrade` directly.
+- **Suggestion (tentative):** document the governed pattern, or add a mode that uploads the WASM, records it in artifacts, and prints the hash for another flow to execute.
+
+### F-02 · from-docs · minor · No in-place rollback
+
+- **What the docs say:** `ctg rollback` restores a historical `contractId` after a redeploy; for in-place upgrades "rebuild from git and run `ctg upgrade` again".
+- **Impact on Karn:** the recovery runbook for a bad upgrade cannot use `ctg rollback`. It has to be a second upgrade to the previous WASM hash, which for Karn is again a governed upgrade (F-01).
+- **To confirm:** whether artifact `history` keeps enough (previous `wasmHash`) to make that second upgrade a one-liner.
+
+### F-03 · from-docs · to-check · Rust workspace vs the `pnpm test` step
+
+- **What the docs say:** `ctg regression` runs `pnpm test` "even in npm projects".
+- **Why it matters here:** `karn-protocol` tests are `cargo test` in `contracts/`. The step may fail or test the wrong thing in a Rust-first repository.
+- **To confirm:** run `ctg regression --skip-test` and the default; record what each does.
+
+### F-04 · partly confirmed · to-check · Wasm target and build command
+
+- **What the docs say:** the recovery table names `rustup target add wasm32v1-none`.
+- **Karn today:** `rust-toolchain.toml` pins `wasm32-unknown-unknown`, and the old scripts call `stellar contract build`.
+- **Confirmed so far:** `stellar contract build` 28.1.0 writes to `target/wasm32v1-none/release/` and `doctor` expects the `wasm32v1-none` target (F-10). The repository's pinned toolchain listed only `wasm32-unknown-unknown`, which is why the CI needed a fix (PR #3).
+- **Still to confirm:** which target `ctg build` actually uses with Stellar CLI 28.1.0, whether it respects the repository's pinned toolchain, and whether the resulting WASM hash is reproducible between local and CI.
+
+### F-05 · from-docs · to-check · Circular wiring between contracts
+
+- **Update (from the contract source):** no constructor takes an address; all three `initialize` calls happen after deployment. The three contracts can therefore be deployed with no `dependsOn`, and the cycle is resolved by `postDeploy` hooks.
+
+- **Context:** `valocracy.initialize` takes the governor and treasury addresses; `governor.initialize` takes the valocracy address. Dependencies point both ways.
+- **To confirm:** how `dependsOn` and `${contracts.<name>.contractId}` behave with this cycle, and whether `postDeploy` hooks are the intended place for `initialize`.
+
+### F-06 · from-docs · to-check · Identifier scan vs deployment artifacts
+
+- **Context:** the repository's own guard (`scripts/scan-sensitive.sh`, CI job `sensitive-scan`) rejects Stellar identifiers (`C…`, `G…`, `S…`). `caatinga.artifacts.json` is a versioned file made of contract IDs by design.
+- **Why it belongs here:** any project with a leak guard will meet this. Not a Caatinga bug, but a good place for a documented convention (what is safe to commit).
+
+---
+
+### F-07 · confirmed · major · The project root must be a Node project, even for a Rust-first repository
+
+- **Command:** `ctg doctor --network testnet` in `karn-protocol` (no `package.json` at the root; the SDK lives in `sdk/`).
+- **Expected:** a check of Rust, Stellar CLI and the contracts, since the project is Soroban contracts.
+- **Actual:** `✗ Project dependencies not installed`, with the fix "Run npm install (or pnpm install) in the project root". Status: `blocked`, exit code 1. There is nothing to install: the root has no `package.json`. Evidence: `docs/evidence/doctor-20261211-1.txt`.
+- **Impact:** the repository needs a root `package.json` with `@caatinga/cli` as a dev dependency before `doctor` can pass, which is a Node file in a repository whose root is not Node.
+- **Workaround (confirmed, `docs/evidence/doctor-20261211-2.txt`):** a root `package.json` with `@caatinga/cli` 3.14.2 and `@caatinga/core` 3.14.2 as dev dependencies; after `npm install` the check passes.
+- **Suggestion:** let `doctor` skip the dependencies check when the config has no frontend or ZK section, or say that a root `package.json` is required.
+
+### F-08 · confirmed · minor · Missing artifacts: the suggested fix scaffolds a template
+
+- **Command:** same `ctg doctor` run.
+- **Actual:** `✗ caatinga.artifacts.json not found or invalid`; fix: "Run npx ctg init, or restore a valid caatinga.artifacts.json".
+- **Impact:** `ctg init <projectName>` creates a new directory from a template; its help has no option to initialise an existing project, and `ctg status` fails with `CAATINGA_ARTIFACT_NOT_FOUND`. The workaround was to write the empty file by hand from the example in `docs/config.md` (`version: 2`, `networks.testnet.contracts: {}`, `dependencyGraph: {}`); after that `doctor` exits 0 with status `ready` (`docs/evidence/doctor-status-20261211-3.txt`). Still to confirm: whether `ctg deploy` creates the file on its own.
+- **Suggestion:** point the fix at the command that creates only the empty file, if there is one, or have `deploy` create it.
+
+### F-09 · confirmed · minor · "Untested version" warnings on current tool versions
+
+- **Actual:** `STELLAR_CLI_UNTESTED_VERSION` (Stellar CLI 28.1.0 is newer than the last-tested 28.0.0) and `STELLAR_SDK_UNTESTED_VERSION` (@stellar/stellar-sdk 17.5.0 newer than last-tested 16.0.1). Also: running 3.14.1 while the `latest` npm tag is 3.14.2.
+- **Impact:** none functional so far. The warnings say "proceeding without compatibility guarantees", which is honest but noisy for anyone on the current Stellar CLI. Karn's own SDK pins `@stellar/stellar-sdk ^14.5.0`; it is not clear which SDK version `doctor` is reporting (17.5.0 is not the project's).
+- **Suggestion:** say which `package.json` the SDK version was read from.
+
+### F-10 · confirmed · praise · The config loads and the wasm target is recognised
+
+- A `caatinga.config.ts` for three contracts in one Cargo workspace (`buildRoot: ./contracts`) loaded without errors, and `doctor` reported `✓ wasm32v1-none target installed`, matching what `stellar contract build` 28.1.0 compiles for (see F-04).
+
+---
+
+### F-11 · confirmed · minor · soroban-sdk version not read from a Cargo workspace
+
+- **Command:** `ctg doctor`, version matrix section.
+- **Actual:** `soroban-sdk (from contract Cargo.toml): valocracy: (not found in contracts/valocracy/Cargo.toml)`, and the same for governor and treasury.
+- **Cause (read from the repository):** the SDK version is declared once in the workspace (`[workspace.dependencies] soroban-sdk = "=25.3.0"`), and each crate uses `soroban-sdk.workspace = true`.
+- **Impact:** cosmetic, but it reads like a problem. Cargo workspaces are the usual layout for a multi-contract project.
+- **Suggestion:** resolve `workspace = true` against the workspace `Cargo.toml`.
+
+### F-12 · confirmed · minor · Bindings need a `frontend` section, even without a frontend
+
+- **Command:** `ctg status --network testnet`.
+- **Actual:** `Bindings skipped (no frontend configured)`; the hint says to add `frontend.bindingsOutput`. `frontend.bindingsOutput` is the only place that decides where bindings go.
+- **Why it matters for Karn:** the TypeScript client bindings live in `sdk/src/generated/<contract>` (see PR #3, where stale bindings broke the SDK build). A contracts-and-SDK repository has no frontend, but it does need generated bindings.
+- **To test:** set `frontend.bindingsOutput` to `./sdk/src/generated` and check that `ctg generate` writes the layout the SDK expects (one subdirectory per contract, with its own `package.json` named after the contract).
+- **Suggestion:** a top-level `bindingsOutput` that does not imply a frontend.
+
+---
+
+### F-13 · confirmed · minor · `estimate deploy` needs a funded account, though it only simulates
+
+- **Command:** `ctg estimate deploy valocracy --network testnet --source karn-ops`, with a freshly generated identity that has no funds (`docs/evidence/estimate-unfunded-20261211-1.txt`).
+- **Expected:** a fee estimate; the docs call it "advisory ... simulated against the network".
+- **Actual:** `CAATINGA_ESTIMATE_FAILED`, hint `error: Account not found`. The command printed the WASM hash it would deploy (useful), then failed.
+- **Impact:** a cost estimate cannot be made before the account is funded. Funding on testnet is an action in itself (friendbot), so "estimate first, then decide to spend" is not possible on a clean machine.
+- **Follow-up:** funding the account was not enough to get an estimate; see F-14.
+- **Suggestion:** say in the help text that `--source` must be a funded account, or simulate with a placeholder source.
+- **Note:** `ctg build` itself worked on the first try for the three-contract workspace (exit 0, `Workspace built`), reusing a single `stellar contract build` through `buildRoot`.
+
+---
+
+### F-14 · confirmed · major · `estimate deploy` gives no estimate for a WASM that is not on the network yet, and hides why
+
+- **Command:** `ctg estimate deploy <contract> --network testnet --source karn-ops` for valocracy, governor and treasury, with the account funded by friendbot (`docs/evidence/estimate-funded-20261211-1.txt`).
+- **Expected:** a fee estimate before deploying.
+- **Actual:** for all three, `Fee estimate unavailable — simulation did not produce a parseable transaction fee`, with **exit code 0**. The message only shows the `stellar tx simulate ...` command line.
+- **Real cause (found by running that command by hand):** `error: transaction simulation failed: HostError: Error(Storage, MissingValue)`. The estimate simulates `createContract` for the WASM hash, but the WASM has not been uploaded, so the host cannot find the code. The deploy command itself uploads first, so a first deploy always has this problem.
+- **Impact:** `estimate deploy` cannot give a cost for the first deploy of a new WASM, which is the case where you most want one. A script that checks the exit code reads this as success.
+- **Workaround used:** simulate the upload step alone (`stellar contract upload --build-only`, then `stellar tx simulate`) and read the fee from the envelope. Simulated upload fees, 2026-12-11 (stroops; 1 XLM = 10,000,000): valocracy 50,716,299 (5.07 XLM), governor 25,244,829 (2.52 XLM), treasury 29,656,315 (2.97 XLM). Total for the three uploads ≈ 10.56 XLM. These exclude `createContract` and `initialize` (`docs/evidence/upload-fees-20261211-1.txt`).
+- **Suggestion:** estimate upload and create as two steps, show the stderr of the failed simulation, and exit non-zero when no estimate was produced.
+
+---
+
+### F-15 · confirmed · major · One config per directory; hooks and wiring cannot differ per network
+
+- **Source:** `postDeploy` and `postDeployRead` are root-level fields in `caatinga.config.ts`; the CLI has no `--config` option (the file is always `caatinga.config.ts` in the working directory), and `docs/config.md` says multiple environments on the same network are not supported.
+- **Impact:** two instances of the same contracts on testnet with different wiring (here: governed upgrade authority vs an operator account) need two project directories, each with its own config and its own `caatinga.artifacts.json`.
+- **Confirmed (`docs/evidence/doctor-operator-20261211-1.txt` and `-2.txt`):** a second project directory, `deploy/operator/`, loads its own config, but `doctor` then fails with `Project dependencies not installed` because it looks for `node_modules` in that directory only, not in a parent. The directory needs its own `package.json` and its own `npm install`. After that, `doctor` exits 0 and `ctg build` works from there (`buildRoot: ../../contracts`).
+- **Workaround used:** a second project directory for the operator instance, with its own `package.json`, `caatinga.config.ts` and `caatinga.artifacts.json`.
+- **Suggestion:** per-network hooks, or `--config <file>`.
+
+### F-16 · from-source · minor · `buildFeatures` is ignored when `buildRoot` is used
+
+- **Source:** `build-workspace.ts` warns that `buildFeatures` "is ignored in workspace builds (buildRoot)"; `build-contract.ts` passes the values as raw arguments after `stellar contract build`.
+- **Impact:** a Cargo feature that changes one contract (for example a testnet-only governance timing) cannot be combined with the single-workspace build; it forces per-contract builds.
+- **To confirm:** run `ctg build governor` with a feature and check the raw-argument form (`--features x`).
+
+### F-17 · from-source · to-check · Hook arguments are primitives; lists must be JSON text
+
+- **Source:** hook `args` accept only string, number or boolean. Each value is passed as `--key String(value)`, and values starting with `-` are refused.
+- **Consequence for Karn:** `initialize` takes `Vec<Address>`, `Vec<u64>` and `Vec<String>`, so they have to be written as JSON strings (`"[0, 1, 10]"`). Not yet run. To confirm: that the Stellar CLI accepts these, and that `${source.address}` is replaced inside such a string.
+
+---
+
+### F-18 · confirmed · praise + minor · `doctor` checks hook arguments before deploy, but the hint assumes an account
+
+- **Command:** `ctg doctor --network testnet` in `deploy/operator`, where the config reads `asset_token` from an environment variable that was not set.
+- **Actual:** `Post-deploy args (advisory): ✗ treasury.initialize arg "asset_token" = "UNSET_KARN_ASSET_TOKEN"`, with the hint `Use ${source.address} or a resolved G... address`.
+- **Good:** an unresolved value is caught before any transaction is sent. This is what the placeholder in the config is for.
+- **Minor:** `asset_token` is a token *contract* (a `C...` address), not an account, so the hint points the wrong way. It would help to name the other accepted form, `${contracts.<name>.contractId}`, or a literal contract id.
+
+---
+
+## Template for new entries
+
+```
+### F-NN · confirmed · <severity> · <short title>
+
+- **Command:** `ctg ...`
+- **Expected:**
+- **Actual:** (paste the relevant output; evidence file: docs/evidence/<file>)
+- **Impact:** (time lost, workaround used)
+- **Suggestion:**
+```

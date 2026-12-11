@@ -1,0 +1,16 @@
+# ctg build, 2026-12-11, ctg 3.14.2
+Warning: Stellar CLI 28.1.0 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+✔ Workspace built: /home/dalekthai/Documentos/Workspace/Karn/protocol/karn-protocol/contracts
+ℹ   valocracy: ./contracts/target/wasm32v1-none/release/valocracy.wasm
+ℹ   governor: ./contracts/target/wasm32v1-none/release/governor.wasm
+ℹ   treasury: ./contracts/target/wasm32v1-none/release/treasury.wasm
+⚠ 
+⚠ Next: npx ctg deploy valocracy --network testnet --source <identity>
+⚠ Next: npx ctg deploy governor --network testnet --source <identity>
+⚠ Next: npx ctg deploy treasury --network testnet --source <identity>
+
+real	0m2,326s
+user	0m2,910s
+sys	0m0,610s
+exit=0

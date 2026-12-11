@@ -1,0 +1,103 @@
+name: Operator upgrade (testnet)
+
+# Manual only. Upgrades one contract of the operator instance (deploy/operator) in place
+# with `ctg upgrade --expected-hash`, then proves that the observable state is identical
+# and that the code on the network is the expected build (scripts/ops/verify-upgrade.sh).
+#
+# It signs with an identity stored as a secret, so it never runs on push or pull_request.
+# Put the secret in the `testnet-operator` environment and add required reviewers there.
+# Create the secret from ONE identity only: scripts/ops/export-ci-identity.sh <identity>.
+
+on:
+  workflow_dispatch:
+    inputs:
+      contract:
+        description: Contract to upgrade
+        type: choice
+        options: [valocracy, governor, treasury]
+        default: valocracy
+      expected_hash:
+        description: sha256 of the WASM that must be live afterwards (from `sha256sum` of the build)
+        type: string
+        required: true
+      check_only:
+        description: Do not upgrade; only verify state and the live hash
+        type: boolean
+        default: true
+      expect:
+        description: 'Optional "contract.method: value" that must hold afterwards, e.g. valocracy.version: "2.1.0"'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-upgrade-testnet
+  cancel-in-progress: false
+
+env:
+  STELLAR_CLI_VERSION: "28.1.0"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  upgrade:
+    name: Upgrade and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: testnet-operator
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown,wasm32v1-none
+
+      - name: Install Stellar CLI
+        run: |
+          curl -fsSL -o stellar-cli.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$RUNNER_TEMP/stellar-cli"
+          tar -xzf stellar-cli.tar.gz -C "$RUNNER_TEMP/stellar-cli" stellar
+          echo "$RUNNER_TEMP/stellar-cli" >> "$GITHUB_PATH"
+          rm stellar-cli.tar.gz
+          "$RUNNER_TEMP/stellar-cli/stellar" --version
+
+      - name: Install Caatinga
+        working-directory: deploy/operator
+        run: npm ci --no-audit --no-fund
+
+      - name: Restore the operator identity
+        working-directory: deploy/operator
+        env:
+          CAATINGA_CI_STELLAR_CONFIG_B64: ${{ secrets.CAATINGA_CI_STELLAR_CONFIG_B64 }}
+        run: |
+          test -n "$CAATINGA_CI_STELLAR_CONFIG_B64" || { echo "secret CAATINGA_CI_STELLAR_CONFIG_B64 is not set"; exit 1; }
+          umask 077
+          printf '%s' "$CAATINGA_CI_STELLAR_CONFIG_B64" > "$RUNNER_TEMP/stellar-config.b64"
+          npx ctg identity import "$RUNNER_TEMP/stellar-config.b64"
+          rm -f "$RUNNER_TEMP/stellar-config.b64"
+          stellar keys ls
+
+      - name: Upgrade and verify
+        env:
+          CONTRACT: ${{ inputs.contract }}
+          EXPECTED_HASH: ${{ inputs.expected_hash }}
+          CHECK_ONLY: ${{ inputs.check_only }}
+          EXPECT: ${{ inputs.expect }}
+          IDENTITY: karn-ops
+        run: |
+          args=()
+          if [ "$CHECK_ONLY" = "true" ]; then args+=(--check-only); fi
+          if [ -n "$EXPECT" ]; then args+=(--expect "$EXPECT"); fi
+          bash scripts/ops/verify-upgrade.sh "$CONTRACT" "$EXPECTED_HASH" "$IDENTITY" "${args[@]}" 2>&1 | tee ops-upgrade.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ops-upgrade-log
+          path: ops-upgrade.log
+          if-no-files-found: ignore

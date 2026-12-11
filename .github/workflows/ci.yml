@@ -309,6 +309,22 @@ jobs:
         run: npm run test:integration
         continue-on-error: true  # Integration tests may not exist yet
 
+  # ============ Operations scripts ============
+  ops-scripts:
+    name: Operations Scripts
+    runs-on: ubuntu-latest
+    needs: sensitive-scan
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Syntax check
+        run: |
+          for f in scripts/ops/*.sh; do bash -n "$f"; done
+
+      - name: The CI identity export holds exactly one identity
+        run: bash scripts/ops/test-export-ci-identity.sh
+
   # ============ All Checks ============
   all-checks:
     name: All Checks Passed
@@ -321,6 +337,7 @@ jobs:
       - sdk-build
       - sdk-test
       - sdk-lint
+      - ops-scripts
     steps:
       - name: Success
         run: echo "All CI checks passed!"

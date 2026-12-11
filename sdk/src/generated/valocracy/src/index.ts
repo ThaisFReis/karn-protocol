@@ -1,5 +1,5 @@
 import { Buffer } from "buffer";
-import { Address } from '@stellar/stellar-sdk';
+import { Address } from "@stellar/stellar-sdk";
 import {
   AssembledTransaction,
   Client as ContractClient,
@@ -7,7 +7,7 @@ import {
   MethodOptions,
   Result,
   Spec as ContractSpec,
-} from '@stellar/stellar-sdk/contract';
+} from "@stellar/stellar-sdk/contract";
 import type {
   u32,
   i32,
@@ -18,14 +18,14 @@ import type {
   u256,
   i256,
   Option,
-  Typepoint,
+  Timepoint,
   Duration,
-} from '@stellar/stellar-sdk/contract';
-export * from '@stellar/stellar-sdk'
-export * as contract from '@stellar/stellar-sdk/contract'
-export * as rpc from '@stellar/stellar-sdk/rpc'
+} from "@stellar/stellar-sdk/contract";
+export * from "@stellar/stellar-sdk";
+export * as contract from "@stellar/stellar-sdk/contract";
+export * as rpc from "@stellar/stellar-sdk/rpc";
 
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   //@ts-ignore Buffer exists
   window.Buffer = window.Buffer || Buffer;
 }
@@ -34,745 +34,393 @@ if (typeof window !== 'undefined') {
 
 
 
-/**
- * Valor type definition with rarity and metadata
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 export interface Valor {
   /**
- * Metadata string (e.g., description, URI)
+ * Badge name / description
  */
 metadata: string;
   /**
- * The rarity multiplier for this valor type
+ * Full rarity weight (used when badge matches participant's primary domain)
  */
 rarity: u64;
+  /**
+ * Reduced rarity weight for cross-domain badges
+ */
+secondary_rarity: u64;
+  /**
+ * Domain identifier (0=none, 1=Tech, 2=Design, 3=Marketing, 4=Legal, 5=Finance)
+ */
+track_id: u64;
 }
 
 
-/**
- * User statistics including level and expiration
- */
 export interface UserStats {
   /**
- * The expiration timestamp (Unix seconds)
+ * Expiry timestamp for activity decay (90 days)
  */
-expiry: u64;
+activity_expiry: u64;
   /**
- * The accumulated governance level
+ * Activity-based reputation from recurring contributions
  */
-level: u64;
+activity_level: u64;
   /**
- * The permanent portion of level that never decays (e.g., Founder badge)
+ * Expiry timestamp for credential decay (180 days, renamed from `expiry`)
+ */
+credential_expiry: u64;
+  /**
+ * Credential voting power from formal badges (renamed from `level`)
+ */
+credential_level: u64;
+  /**
+ * Non-decaying power (currently unused — set to 0)
  */
 permanent_level: u64;
   /**
- * Whether the user has verified their identity (ADR-003)
+ * Primary professional domain (track_id: 1=Tech, 2=Design, 3=Marketing, 4=Legal, 5=Finance)
+ */
+primary_track_id: Option<u64>;
+  /**
+ * Primary badge ID for on-chain curriculum
+ */
+primary_valor_id: Option<u64>;
+  /**
+ * KYC/identity verification flag
  */
 verified: boolean;
 }
 
+
+/**
+ * Tracks activity credits issued to a participant within a rolling 30-day window.
+ */
+export interface CreditWindow {
+  /**
+ * Total credits issued within the current window
+ */
+credits: u64;
+  /**
+ * Ledger timestamp when the current window started
+ */
+period_start: u64;
+}
+
 export const ValocracyError = {
-  /**
-   * Contract has already been initialized
-   */
   1: {message:"AlreadyInitialized"},
-  /**
-   * Contract has not been initialized
-   */
   2: {message:"NotInitialized"},
-  /**
-   * Caller is not authorized (not a member or not the governor)
-   */
   3: {message:"NotAuthorized"},
-  /**
-   * Valor ID does not exist
-   */
   4: {message:"NonExistentValor"},
-  /**
-   * Token ID does not exist
-   */
   5: {message:"NonExistentToken"},
-  /**
-   * Account does not exist
-   */
   6: {message:"NonExistentAccount"},
-  /**
-   * Token is soulbound and cannot be transferred
-   */
   7: {message:"TokenSoulbound"},
-  /**
-   * User has already self-registered (has a Member badge)
-   */
   8: {message:"AlreadyRegistered"},
-  /**
-   * Invalid signature
-   */
   9: {message:"InvalidSignature"},
-  /**
-   * Nonce already used
-   */
   10: {message:"NonceUsed"},
-  /**
-   * Signature expired
-   */
   11: {message:"SignatureExpired"},
-  /**
-   * Invalid Valor ID
-   */
   12: {message:"InvalidValorId"},
-  /**
-   * Mint not authorized
-   */
   13: {message:"MintNotAuthorized"},
-  /**
-   * Badge not mintable
-   */
   14: {message:"BadgeNotMintable"},
+  15: {message:"ReentrancyDetected"},
   /**
-   * Reentrancy detected
+   * Guardian is not authorized to mint badges in the requested domain (track_id)
    */
-  15: {message:"ReentrancyDetected"}
+  16: {message:"GuardianTrackUnauthorized"},
+  /**
+   * Activity crediting is globally paused by the circuit breaker
+   */
+  17: {message:"ActivityCreditPaused"},
+  /**
+   * Caller is not a registered credit authority for the requested track
+   */
+  18: {message:"CreditAuthorityUnauthorized"}
 }
 
 /**
  * Storage keys for the contract
  */
-export type DataKey = {tag: "Admin", values: void} | {tag: "Initialized", values: void} | {tag: "Founder", values: void} | {tag: "Governor", values: void} | {tag: "Treasury", values: void} | {tag: "TotalSupply", values: void} | {tag: "MemberValorId", values: void} | {tag: "TokenValorId", values: readonly [u64]} | {tag: "ValorData", values: readonly [u64]} | {tag: "UserStats", values: readonly [string]} | {tag: "TokenOwner", values: readonly [u64]} | {tag: "Signer", values: void} | {tag: "UsedNonce", values: readonly [string, u64]};
+export type DataKey = {tag: "Initialized", values: void} | {tag: "Governor", values: void} | {tag: "Treasury", values: void} | {tag: "TotalSupply", values: void} | {tag: "MemberValorId", values: void} | {tag: "TokenValorId", values: readonly [u64]} | {tag: "ValorData", values: readonly [u64]} | {tag: "UserStats", values: readonly [string]} | {tag: "TokenOwner", values: readonly [u64]} | {tag: "Signer", values: void} | {tag: "UsedNonce", values: readonly [string, u64]} | {tag: "GuardianTracks", values: readonly [string]} | {tag: "CreditAuthority", values: readonly [string]} | {tag: "CreditWindow", values: readonly [string]} | {tag: "CreditPaused", values: void};
 
 export interface Client {
   /**
    * Construct and simulate a mint transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Mint a new soulbound NFT to an account.
-   * 
-   * Requires authorization from a valid minter for the specific badge category.
-   * - Governance/Leadership/Track: See RBAC matrix
-   * - Community: Any member
+   * Mint a new soulbound NFT (RBAC-based).
    */
-  mint: ({minter, recipient, valor_id}: {minter: string, recipient: string, valor_id: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<u64>>>
+  mint: ({minter, recipient, valor_id}: {minter: string, recipient: string, valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
   /**
    * Construct and simulate a name transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the contract name
    */
-  name: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<string>>
+  name: (options?: MethodOptions) => Promise<AssembledTransaction<string>>
 
   /**
    * Construct and simulate a revoke transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Revoke (burn) a badge token.
-   * 
-   * Governor-only. Removes the token, reduces the user's level by
-   * the badge's rarity value. Used for governance-decided removal.
+   * Revoke a badge (Governor only).
    */
-  revoke: ({token_id}: {token_id: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  revoke: ({token_id}: {token_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a symbol transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the contract symbol
    */
-  symbol: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<string>>
-
-  /**
-   * Construct and simulate a founder transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the founder address
-   */
-  founder: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Option<string>>>
+  symbol: (options?: MethodOptions) => Promise<AssembledTransaction<string>>
 
   /**
    * Construct and simulate a upgrade transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Upgrade the contract to a new WASM hash.
-   * Only callable by the governor (requires governance proposal).
+   * Upgrade the contract WASM hash (Governor only).
    */
-  upgrade: ({new_wasm_hash}: {new_wasm_hash: Buffer}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  upgrade: ({new_wasm_hash}: {new_wasm_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a governor transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the governor contract address
    */
-  governor: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Option<string>>>
+  governor: (options?: MethodOptions) => Promise<AssembledTransaction<Option<string>>>
 
   /**
    * Construct and simulate a level_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the raw level of an account (without decay)
    */
-  level_of: ({account}: {account: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  level_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
   /**
    * Construct and simulate a owner_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the owner of a token
    */
-  owner_of: ({token_id}: {token_id: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Option<string>>>
+  owner_of: ({token_id}: {token_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Option<string>>>
 
   /**
    * Construct and simulate a treasury transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the treasury contract address
    */
-  treasury: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Option<string>>>
+  treasury: (options?: MethodOptions) => Promise<AssembledTransaction<Option<string>>>
 
   /**
    * Construct and simulate a expiry_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the expiry timestamp of an account
    */
-  expiry_of: ({account}: {account: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  expiry_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
   /**
    * Construct and simulate a get_votes transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the current voting power (Mana) of an account
-   * 
-   * Mana = MEMBER_FLOOR + bonus (decay applies to extra_level only)
-   * Registered accounts always retain at least MEMBER_FLOOR voting power.
+   * Current voting power (Mana) with decay.
    */
-  get_votes: ({account}: {account: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  get_votes: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
   /**
    * Construct and simulate a rarity_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the rarity of a valor type
    */
-  rarity_of: ({valor_id}: {valor_id: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  rarity_of: ({valor_id}: {valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
   /**
    * Construct and simulate a set_valor transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Create or update a Valor type with rarity and metadata.
-   * 
-   * Governor-only. Badge type changes require a governance proposal.
+   * Create or update a Valor type (Governor only).
    */
-  set_valor: ({valor_id, rarity, metadata}: {valor_id: u64, rarity: u64, metadata: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  set_valor: ({valor_id, rarity, secondary_rarity, track_id, metadata}: {valor_id: u64, rarity: u64, secondary_rarity: u64, track_id: u64, metadata: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a initialize transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Initialize the Valocracy contract.
-   * 
-   * No admin: sets all configuration at once. Registers initial valor types,
-   * mints the Founder badge, and stores the member badge ID for self-registration.
-   * 
-   * # Arguments
-   * * `founder` - Address that receives the permanent Founder badge
-   * * `governor` - Governor contract address
-   * * `treasury` - Treasury contract address
-   * * `name` - Contract name
-   * * `symbol` - Contract symbol
-   * * `member_valor_id` - Valor ID used by self_register() (the Member badge)
-   * * `valor_ids` - List of valor IDs to register
-   * * `valor_rarities` - List of rarities (parallel to valor_ids)
-   * * `valor_metadatas` - List of metadata strings (parallel to valor_ids)
-   * * `founder_valor_id` - Which valor_id is the Founder badge
    */
-  initialize: ({founder, governor, treasury, member_valor_id, valor_ids, valor_rarities, valor_metadatas, founder_valor_id, signer}: {founder: string, governor: string, treasury: string, member_valor_id: u64, valor_ids: Array<u64>, valor_rarities: Array<u64>, valor_metadatas: Array<string>, founder_valor_id: u64, signer: Buffer}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  initialize: ({genesis_members, governor, treasury, member_valor_id, valor_ids, valor_rarities, valor_metadatas, leadership_valor_id, signer}: {genesis_members: Array<string>, governor: string, treasury: string, member_valor_id: u64, valor_ids: Array<u64>, valor_rarities: Array<u64>, valor_metadatas: Array<string>, leadership_valor_id: u64, signer: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  /**
+   * Construct and simulate a total_mana transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  total_mana: (options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
   /**
    * Construct and simulate a is_verified transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Check if a member has completed identity verification (ADR-003).
-   * 
-   * Returns false if the account is not registered.
    */
-  is_verified: ({account}: {account: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<boolean>>
+  is_verified: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
    * Construct and simulate a metadata_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the metadata of a valor type
    */
-  metadata_of: ({valor_id}: {valor_id: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<string>>
+  metadata_of: ({valor_id}: {valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<string>>
 
   /**
    * Construct and simulate a valor_id_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the valor ID linked to a token
    */
-  valor_id_of: ({token_id}: {token_id: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  valor_id_of: ({token_id}: {token_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Option<u64>>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
+  /**
+   * Construct and simulate a get_votes_at transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Voting power at a specific timestamp (KRN-02 snapshot).
+   */
+  get_votes_at: ({account, timestamp}: {account: string, timestamp: u64}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Option<u64>>>
+  /**
+   * Construct and simulate a pause_credit transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Pause all activity crediting globally (Governor only).
+   */
+  pause_credit: (options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a set_verified transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Set the verification status of a member (ADR-003).
-   * 
-   * Governor-only. Used after identity verification is complete.
-   * Unverified members cannot withdraw funds from the treasury.
+   * Set KYC verification status (Governor only).
    */
-  set_verified: ({member, verified}: {member: string, verified: boolean}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  set_verified: ({member, verified}: {member: string, verified: boolean}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a total_supply transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get total supply of minted tokens
    */
-  total_supply: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  total_supply: (options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  /**
+   * Construct and simulate a credit_paused transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  credit_paused: (options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
   /**
    * Construct and simulate a guardian_mint transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Mint a new soulbound NFT using backend signature (Guardian).
+   * Mint a badge via a domain Guardian (replaces signature-based guardian_mint).
    * 
-   * Payload: account | valor_id | nonce | expiry
+   * The Guardian must be registered on-chain for the badge's track_id via
+   * `set_guardian_tracks`. Both parties must authorize (KRN-05).
    */
-  guardian_mint: ({account, valor_id, signature, nonce, expiry}: {account: string, valor_id: u64, signature: Buffer, nonce: u64, expiry: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  guardian_mint: ({guardian, account, valor_id}: {guardian: string, account: string, valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<u64>>>
+  /**
+   * Construct and simulate a resume_credit transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Resume activity crediting (Governor only).
+   */
+  resume_credit: (options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a self_register transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Self-register as a member via backend signature.
    */
-  self_register: ({caller, signature, nonce, expiry}: {caller: string, signature: Buffer, nonce: u64, expiry: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<u64>>>
+  self_register: ({caller, signature, nonce, expiry}: {caller: string, signature: Buffer, nonce: u64, expiry: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
 
   /**
    * Construct and simulate a calculate_mana transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Calculate Mana (voting power with Member Floor)
-   * 
-   * Formula: Mana = floor + bonus
-   * - floor = MEMBER_FLOOR (fixed constant, e.g. 5)
-   * - extra_level = level - floor
-   * - bonus = (extra_level * time_remaining) / VACANCY_PERIOD
-   * 
-   * Inactive members decay to exactly MEMBER_FLOOR regardless of their
-   * accumulated level. Legacy status offers zero protection against inactivity.
+   * Calculate Mana with three components:
+   * Mana = MemberFloor(5)
+   * + CredentialBonus  (credential_level decays over 180 days)
+   * + ActivityBonus    (activity_level decays over 90 days)
    */
-  calculate_mana: ({level, permanent_level, expiry, current_time}: {level: u64, permanent_level: u64, expiry: u64, current_time: u64}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  calculate_mana: ({credential_level, permanent_level, credential_expiry, activity_level, activity_expiry, current_time}: {credential_level: u64, permanent_level: u64, credential_expiry: u64, activity_level: u64, activity_expiry: u64, current_time: u64}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  /**
+   * Construct and simulate a update_primary transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Update a participant's primary domain (Governor only).
+   */
+  update_primary: ({account, new_track_id, new_valor_id}: {account: string, new_track_id: u64, new_valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a vacancy_period transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the vacancy period (180 days in seconds)
    */
-  vacancy_period: (options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  vacancy_period: (options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
+  /**
+   * Construct and simulate a activity_period transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  activity_period: (options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  /**
+   * Construct and simulate a credit_activity transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Credit activity reputation to a participant (Mentora / credit authority).
+   * 
+   * Three protection layers:
+   * 1. Authority check: caller must be registered for `track_id`
+   * 2. 30-day rolling cap: max 200 credits per participant per window
+   * 3. Circuit breaker: `pause_credit` blocks all crediting globally
+   */
+  credit_activity: ({authority, account, track_id, amount}: {authority: string, account: string, track_id: u64, amount: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a guardian_tracks transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  guardian_tracks: ({guardian}: {guardian: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<Array<u64>>>>
+
+  /**
+   * Construct and simulate a remove_guardian transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Remove all Guardian track authorizations (Governor only).
+   */
+  remove_guardian: ({guardian}: {guardian: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a update_governor transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Update the governor contract address (migration path).
-   * Only callable by the current governor.
+   * Update the governor contract address (Governor only).
    */
-  update_governor: ({new_governor}: {new_governor: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  update_governor: ({new_governor}: {new_governor: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a update_treasury transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Update the treasury contract address.
-   * Only callable by the current governor.
+   * Update the treasury contract address (Governor only).
    */
-  update_treasury: ({new_treasury}: {new_treasury: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
-
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
-
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<Result<void>>>
+  update_treasury: ({new_treasury}: {new_treasury: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a has_voting_power transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Check if account has any active voting power
-   * 
-   * Any registered account (level > 0) always has at least MEMBER_FLOOR voting power.
    */
-  has_voting_power: ({account}: {account: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  has_voting_power: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
+  /**
+   * Construct and simulate a activity_level_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  activity_level_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<boolean>>
+  /**
+   * Construct and simulate a track_id_of_valor transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  track_id_of_valor: ({valor_id}: {valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
+
+  /**
+   * Construct and simulate a activity_expiry_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  activity_expiry_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
   /**
    * Construct and simulate a permanent_level_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * Get the permanent level of an account
    */
-  permanent_level_of: ({account}: {account: string}, options?: {
-    /**
-     * The fee to pay for the transaction. Default: BASE_FEE
-     */
-    fee?: number;
+  permanent_level_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
 
-    /**
-     * The maximum amount of time to wait for the transaction to complete. Default: DEFAULT_TIMEOUT
-     */
-    timeoutInSeconds?: number;
+  /**
+   * Construct and simulate a primary_track_id_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  primary_track_id_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<u64>>>
 
-    /**
-     * Whether to automatically simulate the transaction when constructing the AssembledTransaction. Default: true
-     */
-    simulate?: boolean;
-  }) => Promise<AssembledTransaction<u64>>
+  /**
+   * Construct and simulate a primary_valor_id_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  primary_valor_id_of: ({account}: {account: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<u64>>>
+
+  /**
+   * Construct and simulate a secondary_rarity_of transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  secondary_rarity_of: ({valor_id}: {valor_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<u64>>
+
+  /**
+   * Construct and simulate a set_guardian_tracks transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Register (or replace) the set of domains a Guardian may mint in (Governor only).
+   */
+  set_guardian_tracks: ({guardian, track_ids}: {guardian: string, track_ids: Array<u64>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a set_credit_authority transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Register (or replace) the domains a credit authority may credit (Governor only).
+   */
+  set_credit_authority: ({authority, track_ids}: {authority: string, track_ids: Array<u64>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a credit_authority_tracks transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  credit_authority_tracks: ({authority}: {authority: string}, options?: MethodOptions) => Promise<AssembledTransaction<Option<Array<u64>>>>
+
+  /**
+   * Construct and simulate a revoke_credit_authority transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Revoke all credit authority for an address (Governor only).
+   */
+  revoke_credit_authority: ({authority}: {authority: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
 }
 export class Client extends ContractClient {
@@ -792,40 +440,123 @@ export class Client extends ContractClient {
   }
   constructor(public readonly options: ContractClientOptions) {
     super(
-      new ContractSpec([ "AAAAAAAAALtNaW50IGEgbmV3IHNvdWxib3VuZCBORlQgdG8gYW4gYWNjb3VudC4KClJlcXVpcmVzIGF1dGhvcml6YXRpb24gZnJvbSBhIHZhbGlkIG1pbnRlciBmb3IgdGhlIHNwZWNpZmljIGJhZGdlIGNhdGVnb3J5LgotIEdvdmVybmFuY2UvTGVhZGVyc2hpcC9UcmFjazogU2VlIFJCQUMgbWF0cml4Ci0gQ29tbXVuaXR5OiBBbnkgbWVtYmVyAAAAAARtaW50AAAAAwAAAAAAAAAGbWludGVyAAAAAAATAAAAAAAAAAlyZWNpcGllbnQAAAAAAAATAAAAAAAAAAh2YWxvcl9pZAAAAAYAAAABAAAD6QAAAAYAAAfQAAAADlZhbG9jcmFjeUVycm9yAAA=",
-        "AAAAAAAAABVHZXQgdGhlIGNvbnRyYWN0IG5hbWUAAAAAAAAEbmFtZQAAAAAAAAABAAAAEA==",
-        "AAAAAAAAAJpSZXZva2UgKGJ1cm4pIGEgYmFkZ2UgdG9rZW4uCgpHb3Zlcm5vci1vbmx5LiBSZW1vdmVzIHRoZSB0b2tlbiwgcmVkdWNlcyB0aGUgdXNlcidzIGxldmVsIGJ5CnRoZSBiYWRnZSdzIHJhcml0eSB2YWx1ZS4gVXNlZCBmb3IgZ292ZXJuYW5jZS1kZWNpZGVkIHJlbW92YWwuAAAAAAAGcmV2b2tlAAAAAAABAAAAAAAAAAh0b2tlbl9pZAAAAAYAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
-        "AAAAAAAAABdHZXQgdGhlIGNvbnRyYWN0IHN5bWJvbAAAAAAGc3ltYm9sAAAAAAAAAAAAAQAAABA=",
-        "AAAAAAAAABdHZXQgdGhlIGZvdW5kZXIgYWRkcmVzcwAAAAAHZm91bmRlcgAAAAAAAAAAAQAAA+gAAAAT",
-        "AAAAAAAAAGZVcGdyYWRlIHRoZSBjb250cmFjdCB0byBhIG5ldyBXQVNNIGhhc2guCk9ubHkgY2FsbGFibGUgYnkgdGhlIGdvdmVybm9yIChyZXF1aXJlcyBnb3Zlcm5hbmNlIHByb3Bvc2FsKS4AAAAAAAd1cGdyYWRlAAAAAAEAAAAAAAAADW5ld193YXNtX2hhc2gAAAAAAAPuAAAAIAAAAAEAAAPpAAAD7QAAAAAAAAfQAAAADlZhbG9jcmFjeUVycm9yAAA=",
-        "AAAAAAAAACFHZXQgdGhlIGdvdmVybm9yIGNvbnRyYWN0IGFkZHJlc3MAAAAAAAAIZ292ZXJub3IAAAAAAAAAAQAAA+gAAAAT",
-        "AAAAAAAAAC9HZXQgdGhlIHJhdyBsZXZlbCBvZiBhbiBhY2NvdW50ICh3aXRob3V0IGRlY2F5KQAAAAAIbGV2ZWxfb2YAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAABg==",
-        "AAAAAAAAABhHZXQgdGhlIG93bmVyIG9mIGEgdG9rZW4AAAAIb3duZXJfb2YAAAABAAAAAAAAAAh0b2tlbl9pZAAAAAYAAAABAAAD6AAAABM=",
-        "AAAAAAAAACFHZXQgdGhlIHRyZWFzdXJ5IGNvbnRyYWN0IGFkZHJlc3MAAAAAAAAIdHJlYXN1cnkAAAAAAAAAAQAAA+gAAAAT",
-        "AAAAAAAAACZHZXQgdGhlIGV4cGlyeSB0aW1lc3RhbXAgb2YgYW4gYWNjb3VudAAAAAAACWV4cGlyeV9vZgAAAAAAAAEAAAAAAAAAB2FjY291bnQAAAAAEwAAAAEAAAAG",
-        "AAAAAAAAALhHZXQgdGhlIGN1cnJlbnQgdm90aW5nIHBvd2VyIChNYW5hKSBvZiBhbiBhY2NvdW50CgpNYW5hID0gTUVNQkVSX0ZMT09SICsgYm9udXMgKGRlY2F5IGFwcGxpZXMgdG8gZXh0cmFfbGV2ZWwgb25seSkKUmVnaXN0ZXJlZCBhY2NvdW50cyBhbHdheXMgcmV0YWluIGF0IGxlYXN0IE1FTUJFUl9GTE9PUiB2b3RpbmcgcG93ZXIuAAAACWdldF92b3RlcwAAAAAAAAEAAAAAAAAAB2FjY291bnQAAAAAEwAAAAEAAAAG",
-        "AAAAAAAAAB5HZXQgdGhlIHJhcml0eSBvZiBhIHZhbG9yIHR5cGUAAAAAAAlyYXJpdHlfb2YAAAAAAAABAAAAAAAAAAh2YWxvcl9pZAAAAAYAAAABAAAABg==",
-        "AAAAAAAAAHlDcmVhdGUgb3IgdXBkYXRlIGEgVmFsb3IgdHlwZSB3aXRoIHJhcml0eSBhbmQgbWV0YWRhdGEuCgpHb3Zlcm5vci1vbmx5LiBCYWRnZSB0eXBlIGNoYW5nZXMgcmVxdWlyZSBhIGdvdmVybmFuY2UgcHJvcG9zYWwuAAAAAAAACXNldF92YWxvcgAAAAAAAAMAAAAAAAAACHZhbG9yX2lkAAAABgAAAAAAAAAGcmFyaXR5AAAAAAAGAAAAAAAAAAhtZXRhZGF0YQAAABAAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
-        "AAAAAAAAAshJbml0aWFsaXplIHRoZSBWYWxvY3JhY3kgY29udHJhY3QuCgpObyBhZG1pbjogc2V0cyBhbGwgY29uZmlndXJhdGlvbiBhdCBvbmNlLiBSZWdpc3RlcnMgaW5pdGlhbCB2YWxvciB0eXBlcywKbWludHMgdGhlIEZvdW5kZXIgYmFkZ2UsIGFuZCBzdG9yZXMgdGhlIG1lbWJlciBiYWRnZSBJRCBmb3Igc2VsZi1yZWdpc3RyYXRpb24uCgojIEFyZ3VtZW50cwoqIGBmb3VuZGVyYCAtIEFkZHJlc3MgdGhhdCByZWNlaXZlcyB0aGUgcGVybWFuZW50IEZvdW5kZXIgYmFkZ2UKKiBgZ292ZXJub3JgIC0gR292ZXJub3IgY29udHJhY3QgYWRkcmVzcwoqIGB0cmVhc3VyeWAgLSBUcmVhc3VyeSBjb250cmFjdCBhZGRyZXNzCiogYG5hbWVgIC0gQ29udHJhY3QgbmFtZQoqIGBzeW1ib2xgIC0gQ29udHJhY3Qgc3ltYm9sCiogYG1lbWJlcl92YWxvcl9pZGAgLSBWYWxvciBJRCB1c2VkIGJ5IHNlbGZfcmVnaXN0ZXIoKSAodGhlIE1lbWJlciBiYWRnZSkKKiBgdmFsb3JfaWRzYCAtIExpc3Qgb2YgdmFsb3IgSURzIHRvIHJlZ2lzdGVyCiogYHZhbG9yX3Jhcml0aWVzYCAtIExpc3Qgb2YgcmFyaXRpZXMgKHBhcmFsbGVsIHRvIHZhbG9yX2lkcykKKiBgdmFsb3JfbWV0YWRhdGFzYCAtIExpc3Qgb2YgbWV0YWRhdGEgc3RyaW5ncyAocGFyYWxsZWwgdG8gdmFsb3JfaWRzKQoqIGBmb3VuZGVyX3ZhbG9yX2lkYCAtIFdoaWNoIHZhbG9yX2lkIGlzIHRoZSBGb3VuZGVyIGJhZGdlAAAACmluaXRpYWxpemUAAAAAAAkAAAAAAAAAB2ZvdW5kZXIAAAAAEwAAAAAAAAAIZ292ZXJub3IAAAATAAAAAAAAAAh0cmVhc3VyeQAAABMAAAAAAAAAD21lbWJlcl92YWxvcl9pZAAAAAAGAAAAAAAAAAl2YWxvcl9pZHMAAAAAAAPqAAAABgAAAAAAAAAOdmFsb3JfcmFyaXRpZXMAAAAAA+oAAAAGAAAAAAAAAA92YWxvcl9tZXRhZGF0YXMAAAAD6gAAABAAAAAAAAAAEGZvdW5kZXJfdmFsb3JfaWQAAAAGAAAAAAAAAAZzaWduZXIAAAAAA+4AAAAgAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
-        "AAAAAAAAAHFDaGVjayBpZiBhIG1lbWJlciBoYXMgY29tcGxldGVkIGlkZW50aXR5IHZlcmlmaWNhdGlvbiAoQURSLTAwMykuCgpSZXR1cm5zIGZhbHNlIGlmIHRoZSBhY2NvdW50IGlzIG5vdCByZWdpc3RlcmVkLgAAAAAAAAtpc192ZXJpZmllZAAAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAAAQ==",
-        "AAAAAAAAACBHZXQgdGhlIG1ldGFkYXRhIG9mIGEgdmFsb3IgdHlwZQAAAAttZXRhZGF0YV9vZgAAAAABAAAAAAAAAAh2YWxvcl9pZAAAAAYAAAABAAAAEA==",
-        "AAAAAAAAACJHZXQgdGhlIHZhbG9yIElEIGxpbmtlZCB0byBhIHRva2VuAAAAAAALdmFsb3JfaWRfb2YAAAAAAQAAAAAAAAAIdG9rZW5faWQAAAAGAAAAAQAAA+gAAAAG",
-        "AAAAAAAAAKxTZXQgdGhlIHZlcmlmaWNhdGlvbiBzdGF0dXMgb2YgYSBtZW1iZXIgKEFEUi0wMDMpLgoKR292ZXJub3Itb25seS4gVXNlZCBhZnRlciBpZGVudGl0eSB2ZXJpZmljYXRpb24gaXMgY29tcGxldGUuClVudmVyaWZpZWQgbWVtYmVycyBjYW5ub3Qgd2l0aGRyYXcgZnVuZHMgZnJvbSB0aGUgdHJlYXN1cnkuAAAADHNldF92ZXJpZmllZAAAAAIAAAAAAAAABm1lbWJlcgAAAAAAEwAAAAAAAAAIdmVyaWZpZWQAAAABAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
-        "AAAAAAAAACFHZXQgdG90YWwgc3VwcGx5IG9mIG1pbnRlZCB0b2tlbnMAAAAAAAAMdG90YWxfc3VwcGx5AAAAAAAAAAEAAAAG",
-        "AAAAAAAAAGpNaW50IGEgbmV3IHNvdWxib3VuZCBORlQgdXNpbmcgYmFja2VuZCBzaWduYXR1cmUgKEd1YXJkaWFuKS4KClBheWxvYWQ6IGFjY291bnQgfCB2YWxvcl9pZCB8IG5vbmNlIHwgZXhwaXJ5AAAAAAANZ3VhcmRpYW5fbWludAAAAAAAAAUAAAAAAAAAB2FjY291bnQAAAAAEwAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAAAAAAlzaWduYXR1cmUAAAAAAAPuAAAAQAAAAAAAAAAFbm9uY2UAAAAAAAAGAAAAAAAAAAZleHBpcnkAAAAAAAYAAAABAAAD6QAAAAYAAAfQAAAADlZhbG9jcmFjeUVycm9yAAA=",
-        "AAAAAAAAAAAAAAANc2VsZl9yZWdpc3RlcgAAAAAAAAQAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAJc2lnbmF0dXJlAAAAAAAD7gAAAEAAAAAAAAAABW5vbmNlAAAAAAAABgAAAAAAAAAGZXhwaXJ5AAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
-        "AAAAAAAAAWZDYWxjdWxhdGUgTWFuYSAodm90aW5nIHBvd2VyIHdpdGggTWVtYmVyIEZsb29yKQoKRm9ybXVsYTogTWFuYSA9IGZsb29yICsgYm9udXMKLSBmbG9vciA9IE1FTUJFUl9GTE9PUiAoZml4ZWQgY29uc3RhbnQsIGUuZy4gNSkKLSBleHRyYV9sZXZlbCA9IGxldmVsIC0gZmxvb3IKLSBib251cyA9IChleHRyYV9sZXZlbCAqIHRpbWVfcmVtYWluaW5nKSAvIFZBQ0FOQ1lfUEVSSU9ECgpJbmFjdGl2ZSBtZW1iZXJzIGRlY2F5IHRvIGV4YWN0bHkgTUVNQkVSX0ZMT09SIHJlZ2FyZGxlc3Mgb2YgdGhlaXIKYWNjdW11bGF0ZWQgbGV2ZWwuIExlZ2FjeSBzdGF0dXMgb2ZmZXJzIHplcm8gcHJvdGVjdGlvbiBhZ2FpbnN0IGluYWN0aXZpdHkuAAAAAAAOY2FsY3VsYXRlX21hbmEAAAAAAAQAAAAAAAAABWxldmVsAAAAAAAABgAAAAAAAAAPcGVybWFuZW50X2xldmVsAAAAAAYAAAAAAAAABmV4cGlyeQAAAAAABgAAAAAAAAAMY3VycmVudF90aW1lAAAABgAAAAEAAAAG",
-        "AAAAAAAAACxHZXQgdGhlIHZhY2FuY3kgcGVyaW9kICgxODAgZGF5cyBpbiBzZWNvbmRzKQAAAA52YWNhbmN5X3BlcmlvZAAAAAAAAAAAAAEAAAAG",
-        "AAAAAAAAAF1VcGRhdGUgdGhlIGdvdmVybm9yIGNvbnRyYWN0IGFkZHJlc3MgKG1pZ3JhdGlvbiBwYXRoKS4KT25seSBjYWxsYWJsZSBieSB0aGUgY3VycmVudCBnb3Zlcm5vci4AAAAAAAAPdXBkYXRlX2dvdmVybm9yAAAAAAEAAAAAAAAADG5ld19nb3Zlcm5vcgAAABMAAAABAAAD6QAAA+0AAAAAAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
-        "AAAAAAAAAExVcGRhdGUgdGhlIHRyZWFzdXJ5IGNvbnRyYWN0IGFkZHJlc3MuCk9ubHkgY2FsbGFibGUgYnkgdGhlIGN1cnJlbnQgZ292ZXJub3IuAAAAD3VwZGF0ZV90cmVhc3VyeQAAAAABAAAAAAAAAAxuZXdfdHJlYXN1cnkAAAATAAAAAQAAA+kAAAPtAAAAAAAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
-        "AAAAAAAAAH9DaGVjayBpZiBhY2NvdW50IGhhcyBhbnkgYWN0aXZlIHZvdGluZyBwb3dlcgoKQW55IHJlZ2lzdGVyZWQgYWNjb3VudCAobGV2ZWwgPiAwKSBhbHdheXMgaGFzIGF0IGxlYXN0IE1FTUJFUl9GTE9PUiB2b3RpbmcgcG93ZXIuAAAAABBoYXNfdm90aW5nX3Bvd2VyAAAAAQAAAAAAAAAHYWNjb3VudAAAAAATAAAAAQAAAAE=",
-        "AAAAAAAAACVHZXQgdGhlIHBlcm1hbmVudCBsZXZlbCBvZiBhbiBhY2NvdW50AAAAAAAAEnBlcm1hbmVudF9sZXZlbF9vZgAAAAAAAQAAAAAAAAAHYWNjb3VudAAAAAATAAAAAQAAAAY=",
-        "AAAAAQAAAC5WYWxvciB0eXBlIGRlZmluaXRpb24gd2l0aCByYXJpdHkgYW5kIG1ldGFkYXRhAAAAAAAAAAAABVZhbG9yAAAAAAAAAgAAAChNZXRhZGF0YSBzdHJpbmcgKGUuZy4sIGRlc2NyaXB0aW9uLCBVUkkpAAAACG1ldGFkYXRhAAAAEAAAAClUaGUgcmFyaXR5IG11bHRpcGxpZXIgZm9yIHRoaXMgdmFsb3IgdHlwZQAAAAAAAAZyYXJpdHkAAAAAAAY=",
-        "AAAAAQAAAC5Vc2VyIHN0YXRpc3RpY3MgaW5jbHVkaW5nIGxldmVsIGFuZCBleHBpcmF0aW9uAAAAAAAAAAAACVVzZXJTdGF0cwAAAAAAAAQAAAAnVGhlIGV4cGlyYXRpb24gdGltZXN0YW1wIChVbml4IHNlY29uZHMpAAAAAAZleHBpcnkAAAAAAAYAAAAgVGhlIGFjY3VtdWxhdGVkIGdvdmVybmFuY2UgbGV2ZWwAAAAFbGV2ZWwAAAAAAAAGAAAARlRoZSBwZXJtYW5lbnQgcG9ydGlvbiBvZiBsZXZlbCB0aGF0IG5ldmVyIGRlY2F5cyAoZS5nLiwgRm91bmRlciBiYWRnZSkAAAAAAA9wZXJtYW5lbnRfbGV2ZWwAAAAABgAAADZXaGV0aGVyIHRoZSB1c2VyIGhhcyB2ZXJpZmllZCB0aGVpciBpZGVudGl0eSAoQURSLTAwMykAAAAAAAh2ZXJpZmllZAAAAAE=",
-        "AAAABAAAAAAAAAAAAAAADlZhbG9jcmFjeUVycm9yAAAAAAAPAAAAJUNvbnRyYWN0IGhhcyBhbHJlYWR5IGJlZW4gaW5pdGlhbGl6ZWQAAAAAAAASQWxyZWFkeUluaXRpYWxpemVkAAAAAAABAAAAIUNvbnRyYWN0IGhhcyBub3QgYmVlbiBpbml0aWFsaXplZAAAAAAAAA5Ob3RJbml0aWFsaXplZAAAAAAAAgAAADtDYWxsZXIgaXMgbm90IGF1dGhvcml6ZWQgKG5vdCBhIG1lbWJlciBvciBub3QgdGhlIGdvdmVybm9yKQAAAAANTm90QXV0aG9yaXplZAAAAAAAAAMAAAAXVmFsb3IgSUQgZG9lcyBub3QgZXhpc3QAAAAAEE5vbkV4aXN0ZW50VmFsb3IAAAAEAAAAF1Rva2VuIElEIGRvZXMgbm90IGV4aXN0AAAAABBOb25FeGlzdGVudFRva2VuAAAABQAAABZBY2NvdW50IGRvZXMgbm90IGV4aXN0AAAAAAASTm9uRXhpc3RlbnRBY2NvdW50AAAAAAAGAAAALFRva2VuIGlzIHNvdWxib3VuZCBhbmQgY2Fubm90IGJlIHRyYW5zZmVycmVkAAAADlRva2VuU291bGJvdW5kAAAAAAAHAAAANVVzZXIgaGFzIGFscmVhZHkgc2VsZi1yZWdpc3RlcmVkIChoYXMgYSBNZW1iZXIgYmFkZ2UpAAAAAAAAEUFscmVhZHlSZWdpc3RlcmVkAAAAAAAACAAAABFJbnZhbGlkIHNpZ25hdHVyZQAAAAAAABBJbnZhbGlkU2lnbmF0dXJlAAAACQAAABJOb25jZSBhbHJlYWR5IHVzZWQAAAAAAAlOb25jZVVzZWQAAAAAAAAKAAAAEVNpZ25hdHVyZSBleHBpcmVkAAAAAAAAEFNpZ25hdHVyZUV4cGlyZWQAAAALAAAAEEludmFsaWQgVmFsb3IgSUQAAAAOSW52YWxpZFZhbG9ySWQAAAAAAAwAAAATTWludCBub3QgYXV0aG9yaXplZAAAAAARTWludE5vdEF1dGhvcml6ZWQAAAAAAAANAAAAEkJhZGdlIG5vdCBtaW50YWJsZQAAAAAAEEJhZGdlTm90TWludGFibGUAAAAOAAAAE1JlZW50cmFuY3kgZGV0ZWN0ZWQAAAAAElJlZW50cmFuY3lEZXRlY3RlZAAAAAAADw==",
-        "AAAAAgAAAB1TdG9yYWdlIGtleXMgZm9yIHRoZSBjb250cmFjdAAAAAAAAAAAAAAHRGF0YUtleQAAAAANAAAAAAAAAEpBZG1pbiBhZGRyZXNzIChrZXB0IGZvciBiYWNrd2FyZCBjb21wYXQgZHVyaW5nIG1pZ3JhdGlvbiwgd2lsbCBiZSByZW1vdmVkKQAAAAAABUFkbWluAAAAAAAAAAAAAClXaGV0aGVyIHRoZSBjb250cmFjdCBoYXMgYmVlbiBpbml0aWFsaXplZAAAAAAAAAtJbml0aWFsaXplZAAAAAAAAAAAMkZvdW5kZXIgYWRkcmVzcyAocmVjZWl2ZXMgcGVybWFuZW50IEZvdW5kZXIgYmFkZ2UpAAAAAAAHRm91bmRlcgAAAAAAAAAAGUdvdmVybm9yIGNvbnRyYWN0IGFkZHJlc3MAAAAAAAAIR292ZXJub3IAAAAAAAAAGVRyZWFzdXJ5IGNvbnRyYWN0IGFkZHJlc3MAAAAAAAAIVHJlYXN1cnkAAAAAAAAAFlRvdGFsIHN1cHBseSBvZiB0b2tlbnMAAAAAAAtUb3RhbFN1cHBseQAAAAAAAAAAOVRoZSB2YWxvcl9pZCB1c2VkIGJ5IHNlbGZfcmVnaXN0ZXIoKSBmb3IgdGhlIE1lbWJlciBiYWRnZQAAAAAAAA1NZW1iZXJWYWxvcklkAAAAAAAAAQAAABxUb2tlbiBJRCAtPiBWYWxvciBJRCBtYXBwaW5nAAAADFRva2VuVmFsb3JJZAAAAAEAAAAGAAAAAQAAAB5WYWxvciBJRCAtPiBWYWxvciBkYXRhIG1hcHBpbmcAAAAAAAlWYWxvckRhdGEAAAAAAAABAAAABgAAAAEAAAAcQWNjb3VudCAtPiBVc2VyU3RhdHMgbWFwcGluZwAAAAlVc2VyU3RhdHMAAAAAAAABAAAAEwAAAAEAAAAhVG9rZW4gSUQgLT4gT3duZXIgYWRkcmVzcyBtYXBwaW5nAAAAAAAAClRva2VuT3duZXIAAAAAAAEAAAAGAAAAAAAAAC1CYWNrZW5kIHB1YmxpYyBrZXkgZm9yIHNpZ25hdHVyZSB2ZXJpZmljYXRpb24AAAAAAAAGU2lnbmVyAAAAAAABAAAAOVVzZWQgbm9uY2VzIGZvciByZXBsYXkgcHJvdGVjdGlvbjogKEFkZHJlc3MsIHU2NCkgLT4gYm9vbAAAAAAAAAlVc2VkTm9uY2UAAAAAAAACAAAAEwAAAAY=" ]),
+      new ContractSpec([ "AAAABQAAAAAAAAAAAAAACU1pbnRFdmVudAAAAAAAAAEAAAAKbWludF9ldmVudAAAAAAABAAAAAAAAAACdG8AAAAAABMAAAABAAAAAAAAAAh0b2tlbl9pZAAAAAYAAAABAAAAAAAAAAh2YWxvcl9pZAAAAAYAAAABAAAAAAAAAAVsZXZlbAAAAAAAAAYAAAAAAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAC1Jldm9rZUV2ZW50AAAAAAEAAAAMcmV2b2tlX2V2ZW50AAAABAAAAAAAAAAFb3duZXIAAAAAAAATAAAAAQAAAAAAAAAIdG9rZW5faWQAAAAGAAAAAQAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAAAAAAAAAAAJbmV3X2xldmVsAAAAAAAABgAAAAAAAAAC",
+        "AAAABQAAAAAAAAAAAAAAEEluaXRpYWxpemVkRXZlbnQAAAABAAAAEWluaXRpYWxpemVkX2V2ZW50AAAAAAAAAQAAAAAAAAANZ2VuZXNpc19jb3VudAAAAAAAAAQAAAAAAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAEFZhbG9yVXBkYXRlRXZlbnQAAAABAAAAEnZhbG9yX3VwZGF0ZV9ldmVudAAAAAAABQAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAQAAAAAAAAAGcmFyaXR5AAAAAAAGAAAAAAAAAAAAAAAQc2Vjb25kYXJ5X3Jhcml0eQAAAAYAAAAAAAAAAAAAAAh0cmFja19pZAAAAAYAAAAAAAAAAAAAAAhtZXRhZGF0YQAAABAAAAAAAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAEUNyZWRpdFN0YXR1c0V2ZW50AAAAAAAAAQAAABNjcmVkaXRfc3RhdHVzX2V2ZW50AAAAAAEAAAAAAAAABnBhdXNlZAAAAAAAAQAAAAAAAAAC",
+        "AAAABQAAAAAAAAAAAAAAE0dvdmVybm9yVXBkYXRlRXZlbnQAAAAAAQAAABVnb3Zlcm5vcl91cGRhdGVfZXZlbnQAAAAAAAABAAAAAAAAAAxuZXdfZ292ZXJub3IAAAATAAAAAAAAAAI=",
+        "AAAABQAAAAAAAAAAAAAAE1ByaW1hcnlVcGRhdGVkRXZlbnQAAAAAAQAAABVwcmltYXJ5X3VwZGF0ZWRfZXZlbnQAAAAAAAADAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAAAAAAAAxuZXdfdHJhY2tfaWQAAAAGAAAAAAAAAAAAAAAMbmV3X3ZhbG9yX2lkAAAABgAAAAAAAAAC",
+        "AAAABQAAAAAAAAAAAAAAE1RyZWFzdXJ5VXBkYXRlRXZlbnQAAAAAAQAAABV0cmVhc3VyeV91cGRhdGVfZXZlbnQAAAAAAAABAAAAAAAAAAxuZXdfdHJlYXN1cnkAAAATAAAAAAAAAAI=",
+        "AAAABQAAAAAAAAAAAAAAFEd1YXJkaWFuUmVtb3ZlZEV2ZW50AAAAAQAAABZndWFyZGlhbl9yZW1vdmVkX2V2ZW50AAAAAAABAAAAAAAAAAhndWFyZGlhbgAAABMAAAABAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAFUFjdGl2aXR5Q3JlZGl0ZWRFdmVudAAAAAAAAAEAAAAXYWN0aXZpdHlfY3JlZGl0ZWRfZXZlbnQAAAAABAAAAAAAAAAHYWNjb3VudAAAAAATAAAAAQAAAAAAAAAIdHJhY2tfaWQAAAAGAAAAAQAAAAAAAAAGYW1vdW50AAAAAAAGAAAAAAAAAAAAAAAQZWZmZWN0aXZlX2Ftb3VudAAAAAYAAAAAAAAAAg==",
+        "AAAABQAAAAAAAAAAAAAAFUNvbnRyYWN0VXBncmFkZWRFdmVudAAAAAAAAAEAAAAXY29udHJhY3RfdXBncmFkZWRfZXZlbnQAAAAAAQAAAAAAAAANbmV3X3dhc21faGFzaAAAAAAAA+4AAAAgAAAAAAAAAAI=",
+        "AAAABQAAAAAAAAAAAAAAFkd1YXJkaWFuVHJhY2tzU2V0RXZlbnQAAAAAAAEAAAAZZ3VhcmRpYW5fdHJhY2tzX3NldF9ldmVudAAAAAAAAAIAAAAAAAAACGd1YXJkaWFuAAAAEwAAAAEAAAAAAAAADXRyYWNrX2lkc19sZW4AAAAAAAAEAAAAAAAAAAI=",
+        "AAAABQAAAAAAAAAAAAAAF0NyZWRpdEF1dGhvcml0eVNldEV2ZW50AAAAAAEAAAAaY3JlZGl0X2F1dGhvcml0eV9zZXRfZXZlbnQAAAAAAAIAAAAAAAAACWF1dGhvcml0eQAAAAAAABMAAAABAAAAAAAAAA10cmFja19pZHNfbGVuAAAAAAAABAAAAAAAAAAC",
+        "AAAABQAAAAAAAAAAAAAAGFZlcmlmaWNhdGlvbkNoYW5nZWRFdmVudAAAAAEAAAAadmVyaWZpY2F0aW9uX2NoYW5nZWRfZXZlbnQAAAAAAAIAAAAAAAAABm1lbWJlcgAAAAAAEwAAAAEAAAAAAAAACHZlcmlmaWVkAAAAAQAAAAAAAAAC",
+        "AAAABQAAAAAAAAAAAAAAG0NyZWRpdEF1dGhvcml0eVJldm9rZWRFdmVudAAAAAABAAAAHmNyZWRpdF9hdXRob3JpdHlfcmV2b2tlZF9ldmVudAAAAAAAAQAAAAAAAAAJYXV0aG9yaXR5AAAAAAAAEwAAAAEAAAAC",
+        "AAAAAAAAACZNaW50IGEgbmV3IHNvdWxib3VuZCBORlQgKFJCQUMtYmFzZWQpLgAAAAAABG1pbnQAAAADAAAAAAAAAAZtaW50ZXIAAAAAABMAAAAAAAAACXJlY2lwaWVudAAAAAAAABMAAAAAAAAACHZhbG9yX2lkAAAABgAAAAEAAAPpAAAABgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAAAAAAAAEbmFtZQAAAAAAAAABAAAAEA==",
+        "AAAAAAAAAB9SZXZva2UgYSBiYWRnZSAoR292ZXJub3Igb25seSkuAAAAAAZyZXZva2UAAAAAAAEAAAAAAAAACHRva2VuX2lkAAAABgAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAAAAAAAAGc3ltYm9sAAAAAAAAAAAAAQAAABA=",
+        "AAAAAAAAAC9VcGdyYWRlIHRoZSBjb250cmFjdCBXQVNNIGhhc2ggKEdvdmVybm9yIG9ubHkpLgAAAAAHdXBncmFkZQAAAAABAAAAAAAAAA1uZXdfd2FzbV9oYXNoAAAAAAAD7gAAACAAAAABAAAD6QAAAAIAAAfQAAAADlZhbG9jcmFjeUVycm9yAAA=",
+        "AAAAAAAAAAAAAAAIZ292ZXJub3IAAAAAAAAAAQAAA+gAAAAT",
+        "AAAAAAAAAAAAAAAIbGV2ZWxfb2YAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAABg==",
+        "AAAAAAAAAAAAAAAIb3duZXJfb2YAAAABAAAAAAAAAAh0b2tlbl9pZAAAAAYAAAABAAAD6AAAABM=",
+        "AAAAAAAAAAAAAAAIdHJlYXN1cnkAAAAAAAAAAQAAA+gAAAAT",
+        "AAAAAAAAAAAAAAAJZXhwaXJ5X29mAAAAAAAAAQAAAAAAAAAHYWNjb3VudAAAAAATAAAAAQAAAAY=",
+        "AAAAAAAAACdDdXJyZW50IHZvdGluZyBwb3dlciAoTWFuYSkgd2l0aCBkZWNheS4AAAAACWdldF92b3RlcwAAAAAAAAEAAAAAAAAAB2FjY291bnQAAAAAEwAAAAEAAAAG",
+        "AAAAAAAAAAAAAAAJcmFyaXR5X29mAAAAAAAAAQAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAQAAAAY=",
+        "AAAAAAAAAC5DcmVhdGUgb3IgdXBkYXRlIGEgVmFsb3IgdHlwZSAoR292ZXJub3Igb25seSkuAAAAAAAJc2V0X3ZhbG9yAAAAAAAABQAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAAAAAAZyYXJpdHkAAAAAAAYAAAAAAAAAEHNlY29uZGFyeV9yYXJpdHkAAAAGAAAAAAAAAAh0cmFja19pZAAAAAYAAAAAAAAACG1ldGFkYXRhAAAAEAAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAACJJbml0aWFsaXplIHRoZSBWYWxvY3JhY3kgY29udHJhY3QuAAAAAAAKaW5pdGlhbGl6ZQAAAAAACQAAAAAAAAAPZ2VuZXNpc19tZW1iZXJzAAAAA+oAAAATAAAAAAAAAAhnb3Zlcm5vcgAAABMAAAAAAAAACHRyZWFzdXJ5AAAAEwAAAAAAAAAPbWVtYmVyX3ZhbG9yX2lkAAAAAAYAAAAAAAAACXZhbG9yX2lkcwAAAAAAA+oAAAAGAAAAAAAAAA52YWxvcl9yYXJpdGllcwAAAAAD6gAAAAYAAAAAAAAAD3ZhbG9yX21ldGFkYXRhcwAAAAPqAAAAEAAAAAAAAAATbGVhZGVyc2hpcF92YWxvcl9pZAAAAAAGAAAAAAAAAAZzaWduZXIAAAAAA+4AAAAgAAAAAQAAA+kAAAACAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAAAAAAAAKdG90YWxfbWFuYQAAAAAAAAAAAAEAAAAG",
+        "AAAAAAAAAAAAAAALaXNfdmVyaWZpZWQAAAAAAQAAAAAAAAAHYWNjb3VudAAAAAATAAAAAQAAAAE=",
+        "AAAAAAAAAAAAAAALbWV0YWRhdGFfb2YAAAAAAQAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAQAAABA=",
+        "AAAAAAAAAAAAAAALdmFsb3JfaWRfb2YAAAAAAQAAAAAAAAAIdG9rZW5faWQAAAAGAAAAAQAAA+gAAAAG",
+        "AAAAAAAAADdWb3RpbmcgcG93ZXIgYXQgYSBzcGVjaWZpYyB0aW1lc3RhbXAgKEtSTi0wMiBzbmFwc2hvdCkuAAAAAAxnZXRfdm90ZXNfYXQAAAACAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAACXRpbWVzdGFtcAAAAAAAAAYAAAABAAAABg==",
+        "AAAAAAAAADZQYXVzZSBhbGwgYWN0aXZpdHkgY3JlZGl0aW5nIGdsb2JhbGx5IChHb3Zlcm5vciBvbmx5KS4AAAAAAAxwYXVzZV9jcmVkaXQAAAAAAAAAAQAAA+kAAAACAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAACxTZXQgS1lDIHZlcmlmaWNhdGlvbiBzdGF0dXMgKEdvdmVybm9yIG9ubHkpLgAAAAxzZXRfdmVyaWZpZWQAAAACAAAAAAAAAAZtZW1iZXIAAAAAABMAAAAAAAAACHZlcmlmaWVkAAAAAQAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAAAAAAAAMdG90YWxfc3VwcGx5AAAAAAAAAAEAAAAG",
+        "AAAAAAAAAAAAAAANY3JlZGl0X3BhdXNlZAAAAAAAAAAAAAABAAAAAQ==",
+        "AAAAAAAAANBNaW50IGEgYmFkZ2UgdmlhIGEgZG9tYWluIEd1YXJkaWFuIChyZXBsYWNlcyBzaWduYXR1cmUtYmFzZWQgZ3VhcmRpYW5fbWludCkuCgpUaGUgR3VhcmRpYW4gbXVzdCBiZSByZWdpc3RlcmVkIG9uLWNoYWluIGZvciB0aGUgYmFkZ2UncyB0cmFja19pZCB2aWEKYHNldF9ndWFyZGlhbl90cmFja3NgLiBCb3RoIHBhcnRpZXMgbXVzdCBhdXRob3JpemUgKEtSTi0wNSkuAAAADWd1YXJkaWFuX21pbnQAAAAAAAADAAAAAAAAAAhndWFyZGlhbgAAABMAAAAAAAAAB2FjY291bnQAAAAAEwAAAAAAAAAIdmFsb3JfaWQAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAACpSZXN1bWUgYWN0aXZpdHkgY3JlZGl0aW5nIChHb3Zlcm5vciBvbmx5KS4AAAAAAA1yZXN1bWVfY3JlZGl0AAAAAAAAAAAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAADBTZWxmLXJlZ2lzdGVyIGFzIGEgbWVtYmVyIHZpYSBiYWNrZW5kIHNpZ25hdHVyZS4AAAANc2VsZl9yZWdpc3RlcgAAAAAAAAQAAAAAAAAABmNhbGxlcgAAAAAAEwAAAAAAAAAJc2lnbmF0dXJlAAAAAAAD7gAAAEAAAAAAAAAABW5vbmNlAAAAAAAABgAAAAAAAAAGZXhwaXJ5AAAAAAAGAAAAAQAAA+kAAAAGAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAAK5DYWxjdWxhdGUgTWFuYSB3aXRoIHRocmVlIGNvbXBvbmVudHM6Ck1hbmEgPSBNZW1iZXJGbG9vcig1KQorIENyZWRlbnRpYWxCb251cyAgKGNyZWRlbnRpYWxfbGV2ZWwgZGVjYXlzIG92ZXIgMTgwIGRheXMpCisgQWN0aXZpdHlCb251cyAgICAoYWN0aXZpdHlfbGV2ZWwgZGVjYXlzIG92ZXIgOTAgZGF5cykAAAAAAA5jYWxjdWxhdGVfbWFuYQAAAAAABgAAAAAAAAAQY3JlZGVudGlhbF9sZXZlbAAAAAYAAAAAAAAAD3Blcm1hbmVudF9sZXZlbAAAAAAGAAAAAAAAABFjcmVkZW50aWFsX2V4cGlyeQAAAAAAAAYAAAAAAAAADmFjdGl2aXR5X2xldmVsAAAAAAAGAAAAAAAAAA9hY3Rpdml0eV9leHBpcnkAAAAABgAAAAAAAAAMY3VycmVudF90aW1lAAAABgAAAAEAAAAG",
+        "AAAAAAAAADZVcGRhdGUgYSBwYXJ0aWNpcGFudCdzIHByaW1hcnkgZG9tYWluIChHb3Zlcm5vciBvbmx5KS4AAAAAAA51cGRhdGVfcHJpbWFyeQAAAAAAAwAAAAAAAAAHYWNjb3VudAAAAAATAAAAAAAAAAxuZXdfdHJhY2tfaWQAAAAGAAAAAAAAAAxuZXdfdmFsb3JfaWQAAAAGAAAAAQAAA+kAAAACAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAAAAAAAAOdmFjYW5jeV9wZXJpb2QAAAAAAAAAAAABAAAABg==",
+        "AAAAAAAAAAAAAAAPYWN0aXZpdHlfcGVyaW9kAAAAAAAAAAABAAAABg==",
+        "AAAAAAAAASNDcmVkaXQgYWN0aXZpdHkgcmVwdXRhdGlvbiB0byBhIHBhcnRpY2lwYW50IChNZW50b3JhIC8gY3JlZGl0IGF1dGhvcml0eSkuCgpUaHJlZSBwcm90ZWN0aW9uIGxheWVyczoKMS4gQXV0aG9yaXR5IGNoZWNrOiBjYWxsZXIgbXVzdCBiZSByZWdpc3RlcmVkIGZvciBgdHJhY2tfaWRgCjIuIDMwLWRheSByb2xsaW5nIGNhcDogbWF4IDIwMCBjcmVkaXRzIHBlciBwYXJ0aWNpcGFudCBwZXIgd2luZG93CjMuIENpcmN1aXQgYnJlYWtlcjogYHBhdXNlX2NyZWRpdGAgYmxvY2tzIGFsbCBjcmVkaXRpbmcgZ2xvYmFsbHkAAAAAD2NyZWRpdF9hY3Rpdml0eQAAAAAEAAAAAAAAAAlhdXRob3JpdHkAAAAAAAATAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAACHRyYWNrX2lkAAAABgAAAAAAAAAGYW1vdW50AAAAAAAGAAAAAQAAA+kAAAACAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAAAAAAAAPZ3VhcmRpYW5fdHJhY2tzAAAAAAEAAAAAAAAACGd1YXJkaWFuAAAAEwAAAAEAAAPoAAAD6gAAAAY=",
+        "AAAAAAAAADlSZW1vdmUgYWxsIEd1YXJkaWFuIHRyYWNrIGF1dGhvcml6YXRpb25zIChHb3Zlcm5vciBvbmx5KS4AAAAAAAAPcmVtb3ZlX2d1YXJkaWFuAAAAAAEAAAAAAAAACGd1YXJkaWFuAAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAADVVcGRhdGUgdGhlIGdvdmVybm9yIGNvbnRyYWN0IGFkZHJlc3MgKEdvdmVybm9yIG9ubHkpLgAAAAAAAA91cGRhdGVfZ292ZXJub3IAAAAAAQAAAAAAAAAMbmV3X2dvdmVybm9yAAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAADVVcGRhdGUgdGhlIHRyZWFzdXJ5IGNvbnRyYWN0IGFkZHJlc3MgKEdvdmVybm9yIG9ubHkpLgAAAAAAAA91cGRhdGVfdHJlYXN1cnkAAAAAAQAAAAAAAAAMbmV3X3RyZWFzdXJ5AAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAAAAAAAAAAAQaGFzX3ZvdGluZ19wb3dlcgAAAAEAAAAAAAAAB2FjY291bnQAAAAAEwAAAAEAAAAB",
+        "AAAAAAAAAAAAAAARYWN0aXZpdHlfbGV2ZWxfb2YAAAAAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAABg==",
+        "AAAAAAAAAAAAAAARdHJhY2tfaWRfb2ZfdmFsb3IAAAAAAAABAAAAAAAAAAh2YWxvcl9pZAAAAAYAAAABAAAABg==",
+        "AAAAAAAAAAAAAAASYWN0aXZpdHlfZXhwaXJ5X29mAAAAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAABg==",
+        "AAAAAAAAAAAAAAAScGVybWFuZW50X2xldmVsX29mAAAAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAABg==",
+        "AAAAAAAAAAAAAAATcHJpbWFyeV90cmFja19pZF9vZgAAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAD6AAAAAY=",
+        "AAAAAAAAAAAAAAATcHJpbWFyeV92YWxvcl9pZF9vZgAAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAD6AAAAAY=",
+        "AAAAAAAAAAAAAAATc2Vjb25kYXJ5X3Jhcml0eV9vZgAAAAABAAAAAAAAAAh2YWxvcl9pZAAAAAYAAAABAAAABg==",
+        "AAAAAAAAAFBSZWdpc3RlciAob3IgcmVwbGFjZSkgdGhlIHNldCBvZiBkb21haW5zIGEgR3VhcmRpYW4gbWF5IG1pbnQgaW4gKEdvdmVybm9yIG9ubHkpLgAAABNzZXRfZ3VhcmRpYW5fdHJhY2tzAAAAAAIAAAAAAAAACGd1YXJkaWFuAAAAEwAAAAAAAAAJdHJhY2tfaWRzAAAAAAAD6gAAAAYAAAABAAAD6QAAAAIAAAfQAAAADlZhbG9jcmFjeUVycm9yAAA=",
+        "AAAAAAAAAFBSZWdpc3RlciAob3IgcmVwbGFjZSkgdGhlIGRvbWFpbnMgYSBjcmVkaXQgYXV0aG9yaXR5IG1heSBjcmVkaXQgKEdvdmVybm9yIG9ubHkpLgAAABRzZXRfY3JlZGl0X2F1dGhvcml0eQAAAAIAAAAAAAAACWF1dGhvcml0eQAAAAAAABMAAAAAAAAACXRyYWNrX2lkcwAAAAAAA+oAAAAGAAAAAQAAA+kAAAACAAAH0AAAAA5WYWxvY3JhY3lFcnJvcgAA",
+        "AAAAAAAAAAAAAAAXY3JlZGl0X2F1dGhvcml0eV90cmFja3MAAAAAAQAAAAAAAAAJYXV0aG9yaXR5AAAAAAAAEwAAAAEAAAPoAAAD6gAAAAY=",
+        "AAAAAAAAADtSZXZva2UgYWxsIGNyZWRpdCBhdXRob3JpdHkgZm9yIGFuIGFkZHJlc3MgKEdvdmVybm9yIG9ubHkpLgAAAAAXcmV2b2tlX2NyZWRpdF9hdXRob3JpdHkAAAAAAQAAAAAAAAAJYXV0aG9yaXR5AAAAAAAAEwAAAAEAAAPpAAAAAgAAB9AAAAAOVmFsb2NyYWN5RXJyb3IAAA==",
+        "AAAAAQAAAAAAAAAAAAAABVZhbG9yAAAAAAAABAAAABhCYWRnZSBuYW1lIC8gZGVzY3JpcHRpb24AAAAIbWV0YWRhdGEAAAAQAAAASUZ1bGwgcmFyaXR5IHdlaWdodCAodXNlZCB3aGVuIGJhZGdlIG1hdGNoZXMgcGFydGljaXBhbnQncyBwcmltYXJ5IGRvbWFpbikAAAAAAAAGcmFyaXR5AAAAAAAGAAAALVJlZHVjZWQgcmFyaXR5IHdlaWdodCBmb3IgY3Jvc3MtZG9tYWluIGJhZGdlcwAAAAAAABBzZWNvbmRhcnlfcmFyaXR5AAAABgAAAE1Eb21haW4gaWRlbnRpZmllciAoMD1ub25lLCAxPVRlY2gsIDI9RGVzaWduLCAzPU1hcmtldGluZywgND1MZWdhbCwgNT1GaW5hbmNlKQAAAAAAAAh0cmFja19pZAAAAAY=",
+        "AAAAAQAAAAAAAAAAAAAACVVzZXJTdGF0cwAAAAAAAAgAAAAtRXhwaXJ5IHRpbWVzdGFtcCBmb3IgYWN0aXZpdHkgZGVjYXkgKDkwIGRheXMpAAAAAAAAD2FjdGl2aXR5X2V4cGlyeQAAAAAGAAAANkFjdGl2aXR5LWJhc2VkIHJlcHV0YXRpb24gZnJvbSByZWN1cnJpbmcgY29udHJpYnV0aW9ucwAAAAAADmFjdGl2aXR5X2xldmVsAAAAAAAGAAAAR0V4cGlyeSB0aW1lc3RhbXAgZm9yIGNyZWRlbnRpYWwgZGVjYXkgKDE4MCBkYXlzLCByZW5hbWVkIGZyb20gYGV4cGlyeWApAAAAABFjcmVkZW50aWFsX2V4cGlyeQAAAAAAAAYAAABBQ3JlZGVudGlhbCB2b3RpbmcgcG93ZXIgZnJvbSBmb3JtYWwgYmFkZ2VzIChyZW5hbWVkIGZyb20gYGxldmVsYCkAAAAAAAAQY3JlZGVudGlhbF9sZXZlbAAAAAYAAAAyTm9uLWRlY2F5aW5nIHBvd2VyIChjdXJyZW50bHkgdW51c2VkIOKAlCBzZXQgdG8gMCkAAAAAAA9wZXJtYW5lbnRfbGV2ZWwAAAAABgAAAFlQcmltYXJ5IHByb2Zlc3Npb25hbCBkb21haW4gKHRyYWNrX2lkOiAxPVRlY2gsIDI9RGVzaWduLCAzPU1hcmtldGluZywgND1MZWdhbCwgNT1GaW5hbmNlKQAAAAAAABBwcmltYXJ5X3RyYWNrX2lkAAAD6AAAAAYAAAAoUHJpbWFyeSBiYWRnZSBJRCBmb3Igb24tY2hhaW4gY3VycmljdWx1bQAAABBwcmltYXJ5X3ZhbG9yX2lkAAAD6AAAAAYAAAAeS1lDL2lkZW50aXR5IHZlcmlmaWNhdGlvbiBmbGFnAAAAAAAIdmVyaWZpZWQAAAAB",
+        "AAAAAQAAAE9UcmFja3MgYWN0aXZpdHkgY3JlZGl0cyBpc3N1ZWQgdG8gYSBwYXJ0aWNpcGFudCB3aXRoaW4gYSByb2xsaW5nIDMwLWRheSB3aW5kb3cuAAAAAAAAAAAMQ3JlZGl0V2luZG93AAAAAgAAAC5Ub3RhbCBjcmVkaXRzIGlzc3VlZCB3aXRoaW4gdGhlIGN1cnJlbnQgd2luZG93AAAAAAAHY3JlZGl0cwAAAAAGAAAAMExlZGdlciB0aW1lc3RhbXAgd2hlbiB0aGUgY3VycmVudCB3aW5kb3cgc3RhcnRlZAAAAAxwZXJpb2Rfc3RhcnQAAAAG",
+        "AAAABAAAAAAAAAAAAAAADlZhbG9jcmFjeUVycm9yAAAAAAASAAAAAAAAABJBbHJlYWR5SW5pdGlhbGl6ZWQAAAAAAAEAAAAAAAAADk5vdEluaXRpYWxpemVkAAAAAAACAAAAAAAAAA1Ob3RBdXRob3JpemVkAAAAAAAAAwAAAAAAAAAQTm9uRXhpc3RlbnRWYWxvcgAAAAQAAAAAAAAAEE5vbkV4aXN0ZW50VG9rZW4AAAAFAAAAAAAAABJOb25FeGlzdGVudEFjY291bnQAAAAAAAYAAAAAAAAADlRva2VuU291bGJvdW5kAAAAAAAHAAAAAAAAABFBbHJlYWR5UmVnaXN0ZXJlZAAAAAAAAAgAAAAAAAAAEEludmFsaWRTaWduYXR1cmUAAAAJAAAAAAAAAAlOb25jZVVzZWQAAAAAAAAKAAAAAAAAABBTaWduYXR1cmVFeHBpcmVkAAAACwAAAAAAAAAOSW52YWxpZFZhbG9ySWQAAAAAAAwAAAAAAAAAEU1pbnROb3RBdXRob3JpemVkAAAAAAAADQAAAAAAAAAQQmFkZ2VOb3RNaW50YWJsZQAAAA4AAAAAAAAAElJlZW50cmFuY3lEZXRlY3RlZAAAAAAADwAAAExHdWFyZGlhbiBpcyBub3QgYXV0aG9yaXplZCB0byBtaW50IGJhZGdlcyBpbiB0aGUgcmVxdWVzdGVkIGRvbWFpbiAodHJhY2tfaWQpAAAAGUd1YXJkaWFuVHJhY2tVbmF1dGhvcml6ZWQAAAAAAAAQAAAAPEFjdGl2aXR5IGNyZWRpdGluZyBpcyBnbG9iYWxseSBwYXVzZWQgYnkgdGhlIGNpcmN1aXQgYnJlYWtlcgAAABRBY3Rpdml0eUNyZWRpdFBhdXNlZAAAABEAAABDQ2FsbGVyIGlzIG5vdCBhIHJlZ2lzdGVyZWQgY3JlZGl0IGF1dGhvcml0eSBmb3IgdGhlIHJlcXVlc3RlZCB0cmFjawAAAAAbQ3JlZGl0QXV0aG9yaXR5VW5hdXRob3JpemVkAAAAABI=",
+        "AAAAAgAAAB1TdG9yYWdlIGtleXMgZm9yIHRoZSBjb250cmFjdAAAAAAAAAAAAAAHRGF0YUtleQAAAAAPAAAAAAAAABtDb250cmFjdCBpbml0aWFsaXplZCBzdGF0dXMAAAAAC0luaXRpYWxpemVkAAAAAAAAAAAQR292ZXJub3IgYWRkcmVzcwAAAAhHb3Zlcm5vcgAAAAAAAAAQVHJlYXN1cnkgYWRkcmVzcwAAAAhUcmVhc3VyeQAAAAAAAAAMVG90YWwgc3VwcGx5AAAAC1RvdGFsU3VwcGx5AAAAAAAAAAAVTWVtYmVyIGJhZGdlIFZhbG9yIElEAAAAAAAADU1lbWJlclZhbG9ySWQAAAAAAAABAAAAHFRva2VuIElEIHRvIFZhbG9yIElEIG1hcHBpbmcAAAAMVG9rZW5WYWxvcklkAAAAAQAAAAYAAAABAAAAHlZhbG9yIElEIHRvIFZhbG9yIGRhdGEgbWFwcGluZwAAAAAACVZhbG9yRGF0YQAAAAAAAAEAAAAGAAAAAQAAABxBY2NvdW50IHRvIFVzZXJTdGF0cyBtYXBwaW5nAAAACVVzZXJTdGF0cwAAAAAAAAEAAAATAAAAAQAAACFUb2tlbiBJRCB0byBvd25lciBhZGRyZXNzIG1hcHBpbmcAAAAAAAAKVG9rZW5Pd25lcgAAAAAAAQAAAAYAAAAAAAAAAAAAAAZTaWduZXIAAAAAAAEAAAAAAAAACVVzZWROb25jZQAAAAAAAAIAAAATAAAABgAAAAEAAAAxR3VhcmRpYW4gYWRkcmVzcyDihpIgYWxsb3dlZCB0cmFja19pZHMgKFZlYzx1NjQ+KQAAAAAAAA5HdWFyZGlhblRyYWNrcwAAAAAAAQAAABMAAAABAAAAOUNyZWRpdCBhdXRob3JpdHkgYWRkcmVzcyDihpIgYWxsb3dlZCB0cmFja19pZHMgKFZlYzx1NjQ+KQAAAAAAAA9DcmVkaXRBdXRob3JpdHkAAAAAAQAAABMAAAABAAAANkFjY291bnQg4oaSIENyZWRpdFdpbmRvdyAoMzAtZGF5IHJvbGxpbmcgY2FwIHRyYWNraW5nKQAAAAAADENyZWRpdFdpbmRvdwAAAAEAAAATAAAAAAAAAD1HbG9iYWwgY2lyY3VpdCBicmVha2VyOiB3aGVuIHRydWUsIGNyZWRpdF9hY3Rpdml0eSBpcyBibG9ja2VkAAAAAAAADENyZWRpdFBhdXNlZA==" ]),
       options
     )
   }
-
+  public readonly fromJSON = {
+    mint: this.txFromJSON<Result<u64>>,
+        name: this.txFromJSON<string>,
+        revoke: this.txFromJSON<Result<void>>,
+        symbol: this.txFromJSON<string>,
+        upgrade: this.txFromJSON<Result<void>>,
+        governor: this.txFromJSON<Option<string>>,
+        level_of: this.txFromJSON<u64>,
+        owner_of: this.txFromJSON<Option<string>>,
+        treasury: this.txFromJSON<Option<string>>,
+        expiry_of: this.txFromJSON<u64>,
+        get_votes: this.txFromJSON<u64>,
+        rarity_of: this.txFromJSON<u64>,
+        set_valor: this.txFromJSON<Result<void>>,
+        initialize: this.txFromJSON<Result<void>>,
+        total_mana: this.txFromJSON<u64>,
+        is_verified: this.txFromJSON<boolean>,
+        metadata_of: this.txFromJSON<string>,
+        valor_id_of: this.txFromJSON<Option<u64>>,
+        get_votes_at: this.txFromJSON<u64>,
+        pause_credit: this.txFromJSON<Result<void>>,
+        set_verified: this.txFromJSON<Result<void>>,
+        total_supply: this.txFromJSON<u64>,
+        credit_paused: this.txFromJSON<boolean>,
+        guardian_mint: this.txFromJSON<Result<u64>>,
+        resume_credit: this.txFromJSON<Result<void>>,
+        self_register: this.txFromJSON<Result<u64>>,
+        calculate_mana: this.txFromJSON<u64>,
+        update_primary: this.txFromJSON<Result<void>>,
+        vacancy_period: this.txFromJSON<u64>,
+        activity_period: this.txFromJSON<u64>,
+        credit_activity: this.txFromJSON<Result<void>>,
+        guardian_tracks: this.txFromJSON<Option<Array<u64>>>,
+        remove_guardian: this.txFromJSON<Result<void>>,
+        update_governor: this.txFromJSON<Result<void>>,
+        update_treasury: this.txFromJSON<Result<void>>,
+        has_voting_power: this.txFromJSON<boolean>,
+        activity_level_of: this.txFromJSON<u64>,
+        track_id_of_valor: this.txFromJSON<u64>,
+        activity_expiry_of: this.txFromJSON<u64>,
+        permanent_level_of: this.txFromJSON<u64>,
+        primary_track_id_of: this.txFromJSON<Option<u64>>,
+        primary_valor_id_of: this.txFromJSON<Option<u64>>,
+        secondary_rarity_of: this.txFromJSON<u64>,
+        set_guardian_tracks: this.txFromJSON<Result<void>>,
+        set_credit_authority: this.txFromJSON<Result<void>>,
+        credit_authority_tracks: this.txFromJSON<Option<Array<u64>>>,
+        revoke_credit_authority: this.txFromJSON<Result<void>>
+  }
 }

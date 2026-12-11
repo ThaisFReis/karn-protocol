@@ -195,6 +195,20 @@ fn test_upgrade_auth() {
     assert!(res.is_err());
 }
 
+#[test]
+fn test_version_is_read_from_code() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let contract_id = env.register_contract(None, ValocracyContract);
+    let client = ValocracyContractClient::new(&env, &contract_id);
+    // Available before initialization: it does not depend on storage.
+    assert_eq!(client.version(), String::from_str(&env, "2.1.0"));
+
+    initialize_contract(&env, &client);
+    assert_eq!(client.version(), String::from_str(&env, "2.1.0"));
+}
+
 // ── Mana calculation tests (v2 formula) ──────────────────────────────────────
 
 #[test]

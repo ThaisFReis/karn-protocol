@@ -705,6 +705,12 @@ impl ValocracyContract {
             .unwrap_or(String::from_str(&env, ""))
     }
 
+    /// Release of the contract code, as `major.minor.patch`. It is read from the
+    /// compiled code, not from storage, so it changes only when the WASM is upgraded.
+    pub fn version(env: Env) -> String {
+        String::from_str(&env, "2.1.0")
+    }
+
     pub fn total_supply(env: Env) -> u64 {
         get_total_supply(&env)
     }

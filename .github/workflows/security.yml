@@ -9,6 +9,9 @@ on:
     # Run weekly on Mondays at 00:00 UTC
     - cron: '0 0 * * 1'
 
+env:
+  STELLAR_CLI_VERSION: "28.1.0"
+
 jobs:
   # ============ Rust Security ============
   rust-security:
@@ -139,7 +142,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown,wasm32v1-none
 
       - name: Install cargo-tarpaulin
         run: cargo install cargo-tarpaulin || true
@@ -213,27 +216,30 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown,wasm32v1-none
 
-      - name: Install Soroban CLI
+      - name: Install Stellar CLI
         run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libdbus-1-dev
-          cargo install --locked soroban-cli --version 25.1.0 --force
+          curl -fsSL -o stellar-cli.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "$RUNNER_TEMP/stellar-cli"
+          tar -xzf stellar-cli.tar.gz -C "$RUNNER_TEMP/stellar-cli" stellar
+          echo "$RUNNER_TEMP/stellar-cli" >> "$GITHUB_PATH"
+          rm stellar-cli.tar.gz
+          "$RUNNER_TEMP/stellar-cli/stellar" --version
 
       - name: Build contracts
         working-directory: contracts
         run: |
-          cd valocracy && soroban contract build --release
-          cd ../governor && soroban contract build --release
-          cd ../treasury && soroban contract build --release
+          cd valocracy && stellar contract build --release
+          cd ../governor && stellar contract build --release
+          cd ../treasury && stellar contract build --release
 
       - name: Analyze WASM sizes
         run: |
           echo "## Contract Sizes (WASM)"
           echo ""
 
-          for wasm in contracts/target/wasm32-unknown-unknown/release/*.wasm; do
+          for wasm in contracts/target/wasm32v1-none/release/*.wasm; do
             name=$(basename "$wasm" .wasm)
             size=$(stat -f%z "$wasm" 2>/dev/null || stat -c%s "$wasm")
             size_kb=$((size / 1024))
@@ -252,7 +258,7 @@ jobs:
 
           max_size=262144  # 256 KB max for Soroban
 
-          for wasm in contracts/target/wasm32-unknown-unknown/release/*.wasm; do
+          for wasm in contracts/target/wasm32v1-none/release/*.wasm; do
             name=$(basename "$wasm" .wasm)
             size=$(stat -f%z "$wasm" 2>/dev/null || stat -c%s "$wasm")
 

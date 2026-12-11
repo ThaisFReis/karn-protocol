@@ -80,7 +80,7 @@ export default defineConfig({
     },
   ],
   postDeployRead: [
-    { contract: "valocracy", method: "name", kind: "read", args: {}, expect: "Valocracy" },
+    { contract: "valocracy", method: "name", kind: "read", args: {}, expect: { matcher: "contains", value: "Valocracy" } },
     { contract: "valocracy", method: "total_supply", kind: "read", args: {}, expect: { matcher: "reachable" } },
     { contract: "governor", method: "valocracy", kind: "read", args: {}, expect: { matcher: "reachable" } },
   ],

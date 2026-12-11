@@ -1,10 +1,66 @@
 {
   "project": "karn-protocol-operator",
-  "version": 2,
   "networks": {
     "testnet": {
-      "contracts": {},
-      "dependencyGraph": {}
+      "contracts": {
+        "valocracy": {
+          "contractId": "CCVMKRKEV32UC4SMSVOAEJBHA7RLQUB3UCMDNES5NBCX53PHWJRNP3BV",
+          "wasmHash": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da",
+          "deployedAt": "2026-12-11T22:52:22.171Z",
+          "sourcePath": "../../contracts/valocracy",
+          "wasmPath": "../../contracts/target/wasm32v1-none/release/valocracy.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "452d0daf5bfa8b1ad69db4e376d5fa2a91e90742",
+            "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+            "caatingaVersion": "3.14.2",
+            "network": "testnet",
+            "timestamp": "2026-12-11T22:52:22.166Z",
+            "checksum": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da"
+          }
+        },
+        "governor": {
+          "contractId": "CBUWAVCU475GTCTUK4RBJUBWZUEBAOJ5WWWYRB73GGMWLYHREZJD3V4U",
+          "wasmHash": "7e5853e7903d87c9b335d4ecae543f405807932061228f0676862b53614290a3",
+          "deployedAt": "2026-12-11T22:52:34.841Z",
+          "sourcePath": "../../contracts/governor",
+          "wasmPath": "../../contracts/target/wasm32v1-none/release/governor.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "452d0daf5bfa8b1ad69db4e376d5fa2a91e90742",
+            "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+            "caatingaVersion": "3.14.2",
+            "network": "testnet",
+            "timestamp": "2026-12-11T22:52:34.838Z",
+            "checksum": "7e5853e7903d87c9b335d4ecae543f405807932061228f0676862b53614290a3"
+          }
+        },
+        "treasury": {
+          "contractId": "CBZMVFGISWCYQGBQ3NLUZDYDMFU6DQSHDIDG3FP2L6HTCCU67YOUS4XI",
+          "wasmHash": "00b3ccaf41b7de51b0ec2273d5825497330c9b41bf8147d701c0dc2ce3044944",
+          "deployedAt": "2026-12-11T22:52:48.212Z",
+          "sourcePath": "../../contracts/treasury",
+          "wasmPath": "../../contracts/target/wasm32v1-none/release/treasury.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "452d0daf5bfa8b1ad69db4e376d5fa2a91e90742",
+            "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+            "caatingaVersion": "3.14.2",
+            "network": "testnet",
+            "timestamp": "2026-12-11T22:52:48.209Z",
+            "checksum": "00b3ccaf41b7de51b0ec2273d5825497330c9b41bf8147d701c0dc2ce3044944"
+          }
+        }
+      },
+      "dependencyGraph": {
+        "valocracy": [],
+        "governor": [],
+        "treasury": []
+      }
     }
-  }
+  },
+  "version": 2
 }

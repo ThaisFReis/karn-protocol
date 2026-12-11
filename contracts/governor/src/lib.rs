@@ -47,30 +47,37 @@ pub enum GovernorError {
 }
 
 // Contract events (Soroban SDK >= 25).
+// Note: enum-based #[contractevent] is broken in soroban-sdk-macros 25.3.0; using struct-based.
 #[contractevent]
-pub enum GovernorEvent {
-    ConfigUpdate,
-    ProposalCreated {
-        #[topic]
-        proposal_id: u64,
-        #[topic]
-        proposer: Address,
-    },
-    VoteCast {
-        #[topic]
-        proposal_id: u64,
-        #[topic]
-        voter: Address,
-        support: bool,
-        voting_power: u64,
-    },
-    ProposalExecuted {
-        #[topic]
-        proposal_id: u64,
-    },
-    ContractUpgraded {
-        new_wasm_hash: BytesN<32>,
-    },
+pub struct ConfigUpdate {}
+
+#[contractevent]
+pub struct ProposalCreated {
+    #[topic]
+    pub proposal_id: u64,
+    #[topic]
+    pub proposer: Address,
+}
+
+#[contractevent]
+pub struct VoteCast {
+    #[topic]
+    pub proposal_id: u64,
+    #[topic]
+    pub voter: Address,
+    pub support: bool,
+    pub voting_power: u64,
+}
+
+#[contractevent]
+pub struct ProposalExecuted {
+    #[topic]
+    pub proposal_id: u64,
+}
+
+#[contractevent]
+pub struct GovernorContractUpgraded {
+    pub new_wasm_hash: BytesN<32>,
 }
 
 #[contract]
@@ -102,7 +109,7 @@ impl GovernorContract {
 
         set_config(&env, &config);
 
-        GovernorEvent::ConfigUpdate.publish(&env);
+        ConfigUpdate {}.publish(&env);
         Ok(())
     }
 
@@ -175,7 +182,7 @@ impl GovernorContract {
 
         extend_instance_ttl(&env);
 
-        GovernorEvent::ProposalCreated {
+        ProposalCreated {
             proposal_id,
             proposer,
         }
@@ -233,7 +240,7 @@ impl GovernorContract {
         set_proposal(&env, proposal_id, &proposal);
         set_vote(&env, proposal_id, &voter, support);
 
-        GovernorEvent::VoteCast {
+        VoteCast {
             proposal_id,
             voter,
             support,
@@ -275,7 +282,7 @@ impl GovernorContract {
             );
         }
 
-        GovernorEvent::ProposalExecuted { proposal_id }.publish(&env);
+        ProposalExecuted { proposal_id }.publish(&env);
 
         release_lock(&env);
         Ok(())
@@ -350,7 +357,7 @@ impl GovernorContract {
         env.deployer()
             .update_current_contract_wasm(new_wasm_hash.clone());
 
-        GovernorEvent::ContractUpgraded { new_wasm_hash }.publish(&env);
+        GovernorContractUpgraded { new_wasm_hash }.publish(&env);
 
         extend_instance_ttl(&env);
         Ok(())

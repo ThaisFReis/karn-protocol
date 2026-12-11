@@ -1,0 +1,23 @@
+# Toolchain fixada para builds reproduzíveis dos contratos Soroban.
+#
+# Por que fixar: todos os jobs de .github/workflows/ usam
+# `dtolnay/rust-toolchain@stable`, então o CI acompanhava o stable do dia. Isso já quebrou
+# uma vez — quando o stable chegou em 1.97.1, `ethnum 1.5.2` (dependência transitiva de
+# soroban-env-common, travada no Cargo.lock) passou a falhar com E0512, um transmute entre
+# tipos de tamanhos diferentes que o rustc novo rejeita. O build inteiro caía, sem uma
+# linha de código do repositório ter mudado. A causa raiz foi corrigida subindo ethnum para
+# 1.5.3 no lock; esta fixação existe para que a próxima mudança de stable seja uma decisão
+# explícita, com o CI e as máquinas de desenvolvimento concordando, em vez de uma surpresa.
+#
+# Para subir: troque `channel`, rode `cargo test` e `cargo clippy -- -D warnings` em
+# contracts/, e suba num commit próprio, para que uma eventual regressão fique isolada.
+#
+# `targets` precisa listar wasm32-unknown-unknown porque `stellar contract build` compila
+# para lá; o `targets:` dos workflows instala o alvo no toolchain do action, não neste.
+# `components` cobre os jobs contracts-fmt e contracts-clippy.
+
+[toolchain]
+channel = "1.97.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

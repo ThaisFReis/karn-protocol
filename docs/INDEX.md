@@ -1,6 +1,6 @@
 # Karn Protocol Documentation Index
 
-**Last Updated:** 2026-02-07
+**Last Updated:** 2026-04-01
 **Version:** 1.0.0
 
 ---
@@ -10,6 +10,7 @@
 | Document | Description | Audience |
 |----------|-------------|----------|
 | [README](README.md) | Documentation overview | Everyone |
+| [Karn Protocol v2 Overview](KARN_PROTOCOL_V2_OVERVIEW.md) | New v2 features for users and developers | Everyone |
 | [Getting Started](getting-started/README.md) | Quick setup guide | Developers |
 | [Contract Reference](contracts/README.md) | Smart contract API | Developers |
 
@@ -138,8 +139,9 @@
 | **Contracts** | 2 documents | ✅ Current |
 | **Testing** | 2 documents | ✅ Current |
 | **SDK** | 2 documents | ✅ Current |
+| **Protocol Updates** | 1 document | ✅ Current |
 
-**Total Active Documents:** 14
+**Total Active Documents:** 15
 
 ---
 
@@ -197,6 +199,6 @@ Documents no longer relevant or accurate (marked for removal).
 
 ---
 
-**Last Review:** 2026-02-07
+**Last Review:** 2026-04-01
 **Maintainer:** Karn Protocol Team
 **Status:** ✅ Up to date

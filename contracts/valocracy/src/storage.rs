@@ -1,8 +1,8 @@
 //! Storage helpers for the Valocracy contract
 
-use soroban_sdk::{contracttype, Address, BytesN, Env};
+use soroban_sdk::{contracttype, Address, BytesN, Env, Vec};
 
-use crate::types::{UserStats, Valor};
+use crate::types::{CreditWindow, UserStats, Valor};
 
 /// Storage keys for the contract
 #[contracttype]
@@ -28,6 +28,14 @@ pub enum DataKey {
     TokenOwner(u64),
     Signer,
     UsedNonce(Address, u64),
+    /// Guardian address → allowed track_ids (Vec<u64>)
+    GuardianTracks(Address),
+    /// Credit authority address → allowed track_ids (Vec<u64>)
+    CreditAuthority(Address),
+    /// Account → CreditWindow (30-day rolling cap tracking)
+    CreditWindow(Address),
+    /// Global circuit breaker: when true, credit_activity is blocked
+    CreditPaused,
 }
 
 // TTL constants (in ledgers, ~5 seconds each)
@@ -197,4 +205,94 @@ pub fn set_nonce_used(env: &Env, account: &Address, nonce: u64) {
     // 30 days retention for nonces seems reasonable, or maybe less?
     // Let's stick to persistent default
     extend_persistent_ttl(env, &key);
+}
+
+// ── Guardian track helpers ────────────────────────────────────────────────────
+
+pub fn get_guardian_tracks(env: &Env, guardian: &Address) -> Option<Vec<u64>> {
+    let key = DataKey::GuardianTracks(guardian.clone());
+    let result = env.storage().persistent().get(&key);
+    if result.is_some() {
+        extend_persistent_ttl(env, &key);
+    }
+    result
+}
+
+pub fn set_guardian_tracks(env: &Env, guardian: &Address, track_ids: &Vec<u64>) {
+    let key = DataKey::GuardianTracks(guardian.clone());
+    env.storage().persistent().set(&key, track_ids);
+    extend_persistent_ttl(env, &key);
+}
+
+pub fn remove_guardian_tracks(env: &Env, guardian: &Address) {
+    let key = DataKey::GuardianTracks(guardian.clone());
+    env.storage().persistent().remove(&key);
+}
+
+pub fn is_guardian_authorized_for_track(env: &Env, guardian: &Address, track_id: u64) -> bool {
+    match get_guardian_tracks(env, guardian) {
+        Some(tracks) => tracks.contains(track_id),
+        None => false,
+    }
+}
+
+// ── Credit authority helpers ──────────────────────────────────────────────────
+
+pub fn get_credit_authority_tracks(env: &Env, authority: &Address) -> Option<Vec<u64>> {
+    let key = DataKey::CreditAuthority(authority.clone());
+    let result = env.storage().persistent().get(&key);
+    if result.is_some() {
+        extend_persistent_ttl(env, &key);
+    }
+    result
+}
+
+pub fn set_credit_authority_tracks(env: &Env, authority: &Address, track_ids: &Vec<u64>) {
+    let key = DataKey::CreditAuthority(authority.clone());
+    env.storage().persistent().set(&key, track_ids);
+    extend_persistent_ttl(env, &key);
+}
+
+pub fn remove_credit_authority(env: &Env, authority: &Address) {
+    let key = DataKey::CreditAuthority(authority.clone());
+    env.storage().persistent().remove(&key);
+}
+
+pub fn is_credit_authority_for_track(env: &Env, authority: &Address, track_id: u64) -> bool {
+    match get_credit_authority_tracks(env, authority) {
+        Some(tracks) => tracks.contains(track_id),
+        None => false,
+    }
+}
+
+// ── Credit window helpers ─────────────────────────────────────────────────────
+
+pub fn get_credit_window(env: &Env, account: &Address) -> Option<CreditWindow> {
+    let key = DataKey::CreditWindow(account.clone());
+    let result = env.storage().persistent().get(&key);
+    if result.is_some() {
+        extend_persistent_ttl(env, &key);
+    }
+    result
+}
+
+pub fn set_credit_window(env: &Env, account: &Address, window: &CreditWindow) {
+    let key = DataKey::CreditWindow(account.clone());
+    env.storage().persistent().set(&key, window);
+    extend_persistent_ttl(env, &key);
+}
+
+// ── Circuit breaker helpers ───────────────────────────────────────────────────
+
+pub fn is_credit_paused(env: &Env) -> bool {
+    env.storage()
+        .instance()
+        .get(&DataKey::CreditPaused)
+        .unwrap_or(false)
+}
+
+pub fn set_credit_paused(env: &Env, paused: bool) {
+    env.storage()
+        .instance()
+        .set(&DataKey::CreditPaused, &paused);
 }

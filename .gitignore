@@ -1,7 +1,9 @@
 # Rust / Cargo
 target/
 **/*.rs.bk
-Cargo.lock
+# Cargo.lock É versionado: os contratos são o produto final (cdylib), não uma
+# biblioteca publicada, e o hash do wasm depende das versões exatas das dependências.
+# Sem o lock, cada execução de CI resolve do zero e o build não é reproduzível.
 
 # Node.js
 node_modules/

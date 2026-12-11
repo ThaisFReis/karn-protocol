@@ -5,6 +5,7 @@ Start here to understand the Karn Protocol.
 ## 📚 Core
 
 - **[Concepts](concepts/)**: Fundamental protocol mechanics (Mana, Valocracy, Badges).
+- **[Karn Protocol v2 Overview](KARN_PROTOCOL_V2_OVERVIEW.md)**: Feature overview of the new v2 model for users and developers.
 - **[Getting Started](getting-started/)**: Guides for users and developers.
 - **[Architecture](architecture/)**: Technical design and decision records.
 - **[Contracts](contracts/)**: Smart contract references.

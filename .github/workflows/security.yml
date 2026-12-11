@@ -230,9 +230,9 @@ jobs:
       - name: Build contracts
         working-directory: contracts
         run: |
-          cd valocracy && stellar contract build --release
-          cd ../governor && stellar contract build --release
-          cd ../treasury && stellar contract build --release
+          cd valocracy && stellar contract build
+          cd ../governor && stellar contract build
+          cd ../treasury && stellar contract build
 
       - name: Analyze WASM sizes
         run: |

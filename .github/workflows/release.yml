@@ -43,15 +43,15 @@ jobs:
 
       - name: Build Valocracy contract (optimized)
         working-directory: contracts/valocracy
-        run: stellar contract build --release
+        run: stellar contract build
 
       - name: Build Governor contract (optimized)
         working-directory: contracts/governor
-        run: stellar contract build --release
+        run: stellar contract build
 
       - name: Build Treasury contract (optimized)
         working-directory: contracts/treasury
-        run: stellar contract build --release
+        run: stellar contract build
 
       - name: Create contract bundle
         run: |

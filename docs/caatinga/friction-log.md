@@ -214,6 +214,22 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 
 ---
 
+### F-25 · confirmed from docs and source · major · `ctg identity export` archives every identity on the machine
+
+- **Docs:** "Exports the Stellar CLI config directory as a base64 tarball", and the cheatsheet and `production-readiness.md` present `ctg identity export` as the way to produce `CAATINGA_CI_STELLAR_CONFIG_B64`.
+- **Consequence:** following that advice on a developer machine puts every identity in `~/.config/stellar/identity/` into one CI secret. On the machine used here that is dozens of keys from unrelated projects. I caught it while writing the runbook, before running it.
+- **Workaround used:** `scripts/ops/export-ci-identity.sh <identity>`, which copies one identity file into a temporary directory and archives that; `scripts/ops/test-export-ci-identity.sh` checks it offline.
+- **Not run:** `ctg identity export` itself (to avoid creating an archive of every key).
+- **Suggestion:** `ctg identity export --identity <name>`, and a warning in the docs about the whole-directory behaviour.
+
+### F-26 · confirmed · praise + minor · `ctg upgrade --expected-hash` refuses a wrong hash before sending anything
+
+- **Command:** `ctg upgrade valocracy --no-build --expected-hash 1111…1111` (`docs/evidence/failure-handling-20261211-1.txt`).
+- **Actual:** `Local WASM hash "0c464390…" does not match --expected-hash "1111…"`, hint `Rebuild the contract or pass the correct --expected-hash value`, exit 1. The operator's latest transaction on Horizon was the same before and after: nothing was sent.
+- **Minor:** the error code is `CAATINGA_INVALID_CONFIG`, though it is a guard failing, not a configuration error. A dedicated code would be easier to assert on.
+
+---
+
 ## Template for new entries
 
 ```

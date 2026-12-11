@@ -1,0 +1,21 @@
+# ctg smoke (reads only), after fixing the name expectation, 2026-12-11
+ℹ Network: testnet (flag)
+✔ valocracy.name
+✔ valocracy.total_supply
+✔ governor.valocracy
+✔ Smoke passed (3 reads)
+exit=0
+✔ Project: karn-protocol-operator
+ℹ Network: testnet (flag)
+ℹ CONTRACT   CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ─────────  ───────────  ─────────  ────────  ────────  ────
+ℹ valocracy  CCVMK…P3BV   0c464390   ✓         skipped   —
+ℹ governor   CBUWA…3V4U   7e5853e7   ✓         skipped   —
+ℹ treasury   CBZMV…S4XI   00b3ccaf   ✓         skipped   —
+ℹ Bindings skipped (no frontend configured).
+ℹ   Add a frontend section to caatinga.config.ts:
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+status strict exit=0

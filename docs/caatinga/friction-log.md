@@ -42,16 +42,18 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 - **Confirmed so far:** `stellar contract build` 28.1.0 writes to `target/wasm32v1-none/release/` and `doctor` expects the `wasm32v1-none` target (F-10). The repository's pinned toolchain listed only `wasm32-unknown-unknown`, which is why the CI needed a fix (PR #3).
 - **Still to confirm:** which target `ctg build` actually uses with Stellar CLI 28.1.0, whether it respects the repository's pinned toolchain, and whether the resulting WASM hash is reproducible between local and CI.
 
-### F-05 · from-docs · to-check · Circular wiring between contracts
+### F-05 · confirmed · praise · Circular wiring between contracts
 
+- **Confirmed on testnet (`docs/evidence/deploy-operator-20261211-1.txt`, `post-deploy-reads-20261211-1.txt`):** deploying the three contracts with no `dependsOn` and wiring them with `postDeploy` hooks worked. After the deploy, `valocracy.treasury`, `governor.valocracy` and `treasury.valocracy` point to the right contracts. The full graph deploy took 1 minute 3 seconds.
 - **Update (from the contract source):** no constructor takes an address; all three `initialize` calls happen after deployment. The three contracts can therefore be deployed with no `dependsOn`, and the cycle is resolved by `postDeploy` hooks.
 
 - **Context:** `valocracy.initialize` takes the governor and treasury addresses; `governor.initialize` takes the valocracy address. Dependencies point both ways.
 - **To confirm:** how `dependsOn` and `${contracts.<name>.contractId}` behave with this cycle, and whether `postDeploy` hooks are the intended place for `initialize`.
 
-### F-06 · from-docs · to-check · Identifier scan vs deployment artifacts
+### F-06 · confirmed · not a Caatinga issue · Identifier scan vs deployment artifacts
 
 - **Context:** the repository's own guard (`scripts/scan-sensitive.sh`, CI job `sensitive-scan`) rejects Stellar identifiers (`C…`, `G…`, `S…`). `caatinga.artifacts.json` is a versioned file made of contract IDs by design.
+- **Correction (2026-12-11):** the scan described here never matched anything. Its pattern was written as `'\\b[CGS]...\\b'` in single quotes, which `grep -E` reads as a literal backslash, so it reported OK with real contract IDs in the tree. It is fixed in `45bc661` and now skips `caatinga.artifacts.json` only. This is a defect in the Karn repository, not in Caatinga; the entry stays because the convention question (what is safe to commit) remains.
 - **Why it belongs here:** any project with a leak guard will meet this. Not a Caatinga bug, but a good place for a documented convention (what is safe to commit).
 
 ---
@@ -140,10 +142,10 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 - **Impact:** a Cargo feature that changes one contract (for example a testnet-only governance timing) cannot be combined with the single-workspace build; it forces per-contract builds.
 - **To confirm:** run `ctg build governor` with a feature and check the raw-argument form (`--features x`).
 
-### F-17 · from-source · to-check · Hook arguments are primitives; lists must be JSON text
+### F-17 · confirmed · praise · Hook arguments are primitives; lists as JSON text work
 
 - **Source:** hook `args` accept only string, number or boolean. Each value is passed as `--key String(value)`, and values starting with `-` are refused.
-- **Consequence for Karn:** `initialize` takes `Vec<Address>`, `Vec<u64>` and `Vec<String>`, so they have to be written as JSON strings (`"[0, 1, 10]"`). Not yet run. To confirm: that the Stellar CLI accepts these, and that `${source.address}` is replaced inside such a string.
+- **Consequence for Karn:** `initialize` takes `Vec<Address>`, `Vec<u64>` and `Vec<String>`, so they have to be written as JSON strings (`"[0, 1, 10]"`). Confirmed on testnet: `valocracy.initialize` accepted `genesis_members` as `["${source.address}"]` (the placeholder was replaced inside the JSON string), and the id, rarity and metadata lists. Afterwards `valocracy.total_supply` is 1 (the founder badge) and `valocracy.governor` is the operator account.
 
 ---
 
@@ -153,6 +155,33 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 - **Actual:** `Post-deploy args (advisory): ✗ treasury.initialize arg "asset_token" = "UNSET_KARN_ASSET_TOKEN"`, with the hint `Use ${source.address} or a resolved G... address`.
 - **Good:** an unresolved value is caught before any transaction is sent. This is what the placeholder in the config is for.
 - **Minor:** `asset_token` is a token *contract* (a `C...` address), not an account, so the hint points the wrong way. It would help to name the other accepted form, `${contracts.<name>.contractId}`, or a literal contract id.
+
+---
+
+### F-19 · confirmed · major · A failed post-deploy step exits 0, and the suggested recovery would repeat `initialize`
+
+- **Command:** `ctg deploy --network testnet --source karn-ops` in `deploy/operator`.
+- **Actual:** the three contracts deployed and the three `initialize` hooks ran, but the read check `valocracy.name` with `expect: "Valocracy"` failed: `Expected "Valocracy" but got ""Valocracy""`. The command printed `Deploy succeeded, but post-deploy wiring failed` and **exited 0**.
+- **Impact 1:** a pipeline that checks the exit code does not see a failed verification.
+- **Impact 2:** the string a read returns is JSON-quoted, so the natural `expect: "<text>"` never matches a string result. The message is clear, but the docs example should say so; I changed the check to `{ matcher: "contains", value: "Valocracy" }` and `ctg smoke` then passed (3 reads).
+- **Impact 3 (from the hint, not run):** the hint is `npx ctg wire`, which re-runs every `postDeploy` hook. Here that includes the three `initialize` calls that had already succeeded, so a re-run is expected to fail with `AlreadyInitialized`. The hint cannot tell which hooks already ran.
+- **Suggestion:** exit non-zero when wiring or verification fails; run reads (`postDeployRead`) separately from writes so a failed check can be repeated alone (`ctg smoke` does this); record which hooks completed.
+
+### F-20 · confirmed · minor · Deploy prints contract IDs but no transaction hashes
+
+- **Command:** the same `ctg deploy`.
+- **Actual:** the output lists the contract IDs and `Artifacts updated`; no upload or create transaction hash, and nothing for the `initialize` invokes.
+- **Impact:** evidence of a deployment or an upgrade (the bounty asks for execution logs) has to be rebuilt afterwards from Horizon. Same for `ctg invoke`.
+- **Suggestion:** print the transaction hash (and ledger) of every submitted transaction, or write them to the artifacts history.
+
+---
+
+### F-21 · confirmed · minor · Reading a method that does not exist prints the Stellar CLI usage text
+
+- **Command:** `ctg read valocracy.version --network testnet --source karn-ops` against the deployed contract, before the upgrade that adds `version()` (`docs/evidence/pre-upgrade-20261211-1.txt`).
+- **Actual:** the raw `stellar contract invoke` usage text, with `tip: a similar subcommand exists: 'governor'`. No Caatinga error code.
+- **Why it matters:** "does this method exist yet" is exactly the check that proves an upgrade took effect, and it is the first thing a CI script would run. A clear "method not found in the deployed contract" with a code would be easy to assert on.
+- **Suggestion:** map this failure to a Caatinga error code.
 
 ---
 

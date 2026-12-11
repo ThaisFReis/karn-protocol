@@ -1,0 +1,10 @@
+{
+  "project": "karn-protocol",
+  "version": 2,
+  "networks": {
+    "testnet": {
+      "contracts": {},
+      "dependencyGraph": {}
+    }
+  }
+}

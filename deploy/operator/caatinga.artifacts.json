@@ -5,8 +5,8 @@
       "contracts": {
         "valocracy": {
           "contractId": "CCVMKRKEV32UC4SMSVOAEJBHA7RLQUB3UCMDNES5NBCX53PHWJRNP3BV",
-          "wasmHash": "f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf",
-          "deployedAt": "2026-12-11T23:01:52.897Z",
+          "wasmHash": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da",
+          "deployedAt": "2026-12-11T23:05:57.357Z",
           "sourcePath": "../../contracts/valocracy",
           "wasmPath": "../../contracts/target/wasm32v1-none/release/valocracy.wasm",
           "dependencies": [],
@@ -27,16 +27,32 @@
                 "timestamp": "2026-12-11T22:52:22.166Z",
                 "checksum": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da"
               }
+            },
+            {
+              "contractId": "CCVMKRKEV32UC4SMSVOAEJBHA7RLQUB3UCMDNES5NBCX53PHWJRNP3BV",
+              "wasmHash": "f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf",
+              "deployedAt": "2026-12-11T23:01:52.897Z",
+              "supersededAt": "2026-12-11T23:05:57.361Z",
+              "reason": "upgrade",
+              "upgradeType": "in-place",
+              "metadata": {
+                "gitCommit": "17756fa02c7ffdfc0eb3b2d824bbed4936bd1dca",
+                "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+                "caatingaVersion": "3.14.2",
+                "network": "testnet",
+                "timestamp": "2026-12-11T23:01:52.896Z",
+                "checksum": "f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf"
+              }
             }
           ],
           "upgradeStrategy": "in-place",
           "metadata": {
-            "gitCommit": "17756fa02c7ffdfc0eb3b2d824bbed4936bd1dca",
+            "gitCommit": "728927d93d8b2e67c2a0d7f496d159f35b9e59cd",
             "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
             "caatingaVersion": "3.14.2",
             "network": "testnet",
-            "timestamp": "2026-12-11T23:01:52.896Z",
-            "checksum": "f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf"
+            "timestamp": "2026-12-11T23:05:57.357Z",
+            "checksum": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da"
           }
         },
         "governor": {

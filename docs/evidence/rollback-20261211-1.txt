@@ -1,0 +1,20 @@
+# rollback of valocracy to the previous WASM, operator instance, testnet, 2026-12-11
+--- state before rollback
+valocracy.name: ℹ "Valocracy"
+valocracy.total_supply: ℹ 1
+valocracy.governor: ℹ "<operator>"
+valocracy.version: ℹ "2.1.0"
+simulated upload fee: 78727 stroops
+started 2026-12-11T23:05:48Z
+ℹ Network: testnet (flag)
+✔ Upgrade complete
+ℹ Contract: valocracy
+ℹ Contract ID: <valocracy>
+ℹ WASM hash: 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+ℹ Artifacts updated: /home/dalekthai/Documentos/Workspace/Karn/protocol/karn-protocol/deploy/operator/caatinga.artifacts.json
+
+real	0m9,213s
+user	0m1,167s
+sys	0m0,338s
+exit=0
+finished 2026-12-11T23:05:57Z

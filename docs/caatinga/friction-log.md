@@ -23,11 +23,13 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 - **Plan:** test both paths. A: upgrade by governance proposal (`Action { valocracy, "upgrade", [hash] }`, vote, `execute`). B: a deployment where the authority is an account, using `ctg upgrade` directly.
 - **Suggestion (tentative):** document the governed pattern, or add a mode that uploads the WASM, records it in artifacts, and prints the hash for another flow to execute.
 
-### F-02 · from-docs · minor · No in-place rollback
+### F-02 · confirmed · major · No in-place rollback command; it works as a second upgrade, with a manual step
 
 - **What the docs say:** `ctg rollback` restores a historical `contractId` after a redeploy; for in-place upgrades "rebuild from git and run `ctg upgrade` again".
 - **Impact on Karn:** the recovery runbook for a bad upgrade cannot use `ctg rollback`. It has to be a second upgrade to the previous WASM hash, which for Karn is again a governed upgrade (F-01).
-- **To confirm:** whether artifact `history` keeps enough (previous `wasmHash`) to make that second upgrade a one-liner.
+- **Confirmed on testnet (`docs/evidence/rollback-20261211-1.txt`, `post-rollback-20261211-1.txt`):** rolling `valocracy` back from `f0cd29fa…` (2.1.0) to `0c464390…` worked as `ctg upgrade valocracy --no-build --expected-hash 0c464390…`: 9 seconds, exit 0, one transaction (`02f48da1…`, fee 4,447 stroops, no upload because that code was already stored on the network). State was identical afterwards, `version()` was gone, and the on-chain hash matched.
+- **The manual step:** the artifacts `history` records the previous `wasmHash`, but `ctg upgrade` can only upload the WASM at the configured path. To go back I had to rebuild the old commit elsewhere (`git archive`, `stellar contract build`), check that its hash was the recorded one, and copy it over the configured path. Without `--no-build`, `ctg upgrade` would have rebuilt the current source and re-applied the new code.
+- **Suggestion:** `ctg upgrade <contract> --to <wasmHash>` (or `ctg rollback --in-place`), reading the history; the code is usually still on the network and can be fetched by hash.
 
 ### F-03 · from-docs · to-check · Rust workspace vs the `pnpm test` step
 
@@ -201,6 +203,14 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 - **Good:** the artifacts file gained a `history` entry with the previous WASM hash, `upgradeType: "in-place"`, the git commit, the rustc and Caatinga versions, and a checksum. `ctg status --strict` exited 0 with the new hash.
 - **Cost, from Horizon:** the upload transaction was charged 44,228,014 stroops (about 4.42 XLM) against the simulated 50,860,142, so the simulation was an upper bound (about 15% high). The `upgrade` call itself was charged 4,447 stroops.
 - **Still missing:** the transaction hashes are not printed (F-20); these came from Horizon.
+
+---
+
+### F-24 · confirmed · praise · The build is reproducible across directories
+
+- **Command:** `stellar contract build` on the old commit extracted to a different directory (`git archive 452d0da`), with the pinned toolchain and `Cargo.lock`.
+- **Actual:** the `valocracy.wasm` hash was `0c464390…`, equal to the one deployed from the original checkout an hour earlier. This is what makes `--expected-hash` and a rollback by rebuilding trustworthy.
+- **Note:** it depends on `rust-toolchain.toml` and the committed `Cargo.lock` (see PR #3 and the toolchain pin). It took 1 minute on a warm machine.
 
 ---
 

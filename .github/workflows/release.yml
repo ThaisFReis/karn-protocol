@@ -15,7 +15,7 @@ on:
           - mainnet
 
 env:
-  STELLAR_CLI_VERSION: "28.1.0"
+  STELLAR_CLI_VERSION: "30.0.1"
   CARGO_TERM_COLOR: always
 
 jobs:

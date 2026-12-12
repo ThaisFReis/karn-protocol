@@ -17,7 +17,7 @@ on:
         options: [valocracy, governor, treasury]
         default: valocracy
       expected_hash:
-        description: sha256 of the WASM that must be live afterwards (from `sha256sum` of the build)
+        description: sha256 of the WASM that must be live afterwards, from a build with the same Stellar CLI version as this workflow (see docs/runbook.md section 0)
         type: string
         required: true
       check_only:
@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  STELLAR_CLI_VERSION: "28.1.0"
+  STELLAR_CLI_VERSION: "30.0.1"
   CARGO_TERM_COLOR: always
 
 jobs:

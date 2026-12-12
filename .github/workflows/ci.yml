@@ -9,7 +9,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  STELLAR_CLI_VERSION: "28.1.0"
+  STELLAR_CLI_VERSION: "30.0.1"
 
 jobs:
   sensitive-scan:

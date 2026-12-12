@@ -230,6 +230,27 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 
 ---
 
+### F-27 · confirmed · major · The Stellar CLI version is part of the WASM hash, and the artifacts history does not record it
+
+- **Measured (2026-12-11):** the same commit of the contracts (`452d0da`, soroban-sdk 25.3.0, same `Cargo.lock`, same rustc 1.97.1) built with Stellar CLI 28.1.0 gives `0c464390…`, the hash that was deployed. Built with Stellar CLI 30.0.1 it gives `77f58bfc…`. The CLI hands its version to the SDK build script (`STELLAR_CLI_VERSION`), which embeds it.
+- **Impact:** `--expected-hash`, a rollback by rebuilding (F-02) and any CI comparison are only meaningful if the build uses the same Stellar CLI version as the original. The `history[].metadata` of `caatinga.artifacts.json` records `rustcVersion` and `caatingaVersion` but not the Stellar CLI version, so the information needed to reproduce a recorded hash is missing.
+- **Suggestion:** record the Stellar CLI version in the history metadata, and have `ctg upgrade --expected-hash` or `ctg inspect` say which version produced the recorded hash.
+
+### F-28 · confirmed · major · `ctg` puts `~/.cargo/bin` ahead of the `stellar` you chose in `PATH`
+
+- **Source:** `resolve-subprocess-env.ts` prepends `~/.cargo/bin` (and `$CARGO_HOME/bin`) to the `PATH` of every subprocess, then the other `PATH` entries.
+- **Observed:** with Stellar CLI 30.0.1 first in `PATH` and 28.1.0 in `~/.cargo/bin`, `ctg doctor` reported 28.1.0 and `ctg build` failed with `soroban-sdk requires stellar-cli v30.0.0+ to build a contract`. The shell said 30.0.1, `ctg` used 28.1.0.
+- **Workaround used:** an isolated `HOME` and `CARGO_HOME` whose `~/.cargo/bin` has the other `stellar` and symlinks to the rest of the toolchain. In that environment `ctg doctor`, `ctg build` and `ctg smoke` worked (F-29).
+- **Suggestion:** honour an explicit choice (`CAATINGA_STELLAR_BIN`, or keep the user's `PATH` order), and print the path of the `stellar` binary in use in `doctor`.
+
+### F-29 · confirmed · praise · Caatinga 3.14.2 works with Stellar CLI 30.0.1 despite the "untested" warning
+
+- **Evidence:** `docs/evidence/ctg-with-stellar-cli-30-20261211-1.txt` (isolated environment from F-28): `ctg doctor` reports `Stellar CLI 30.0.1`, status `ready`; `ctg build` builds the three contracts; `ctg smoke` passes 3 reads against the contracts deployed with CLI 28.1.0.
+- **Good:** `doctor` also flags `✗ valocracy — local f7fee7df vs artifact 0c464390` for each contract: the local build no longer matches what was recorded, which is true after the SDK bump. It still ends `Status: ready`, so the ✗ is easy to miss.
+- **Not run:** `ctg deploy` or `ctg upgrade` with CLI 30.0.1.
+
+---
+
 ## Template for new entries
 
 ```

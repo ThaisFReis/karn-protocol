@@ -11,6 +11,8 @@ All commands run from `deploy/operator/`. `<identity>` is a Stellar CLI identity
 
 ## 0. Before anything else
 
+**Tool versions decide the WASM hash.** The same commit built with Stellar CLI 28.1.0 gives `0c464390…` and with 30.0.1 gives `77f58bfc…` (measured, friction log F-27). `--expected-hash`, a rollback by rebuilding and the CI check only work if the build uses the same Stellar CLI, rustc, soroban-sdk and `Cargo.lock` as the build being compared. The contracts in the source tree now use soroban-sdk 30.0.0, which needs Stellar CLI 30.0.0 or newer to build. The code deployed on the operator instance was built with soroban-sdk 25.3.0 and Stellar CLI 28.1.0; to rebuild or roll back to those builds, keep a Stellar CLI 28.1.0 around. `ctg` runs the `stellar` found in `~/.cargo/bin` before any other in `PATH` (F-28).
+
 | Check | Command | Why |
 | --- | --- | --- |
 | Tools | `npx ctg doctor --network testnet --source <identity>` | Must say `Status: ready`. |
@@ -58,7 +60,7 @@ Measured on 2026-12-11: `valocracy` 2.0 to 2.1.0 (adds `version()`), 11 seconds,
 `ctg` has no rollback command for an in-place upgrade (F-02). A rollback is a second upgrade to the previous WASM, which you must rebuild.
 
 1. Find the hash to go back to: `jq '.networks.testnet.contracts.valocracy.history' caatinga.artifacts.json` (the entry before the bad one; its `gitCommit` says where it was built).
-2. Rebuild that commit **in another directory**, so the working tree is untouched:
+2. Rebuild that commit **in another directory**, so the working tree is untouched, with the Stellar CLI version that built it (28.1.0 for the builds recorded on 2026-12-11; the artifacts history does not store it):
    ```bash
    git archive <gitCommit> | tar -x -C /tmp/old && (cd /tmp/old/contracts && stellar contract build)
    sha256sum /tmp/old/contracts/target/wasm32v1-none/release/valocracy.wasm   # must equal the recorded hash
@@ -118,6 +120,7 @@ What has **not** been run: the workflow itself on GitHub (it needs the environme
 
 ## Not covered
 
+- Moving the deployed instance to the soroban-sdk 30 build. The local build now differs from what is recorded (`ctg doctor` shows it per contract); upgrading to it is a change of SDK major version and has not been rehearsed on testnet.
 - The **governed** upgrade (Governor contract as authority) needs a proposal, a vote and `execute`. The deployed Governor fixes a 1-day voting delay and a 7-day voting period, so it cannot be demonstrated on testnet within a short window without a code change.
 - Mainnet. Nothing here was run on mainnet.
 - Data migration between contract versions with a changed storage layout.

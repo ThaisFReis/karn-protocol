@@ -1,0 +1,7 @@
+# Same commit, different Stellar CLI version: different WASM hash. 2026-12-11
+# commit 452d0da (soroban-sdk 25.3.0, committed Cargo.lock, rustc 1.97.1), valocracy.wasm,
+# built in a separate directory with `stellar contract build`.
+stellar-cli 28.1.0  -> sha256 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da  (equals the hash deployed on testnet)
+stellar-cli 30.0.1  -> sha256 77f58bfc13e1dbb6 (first 16 hex digits; differs)
+# Current source (soroban-sdk 30.0.0) with stellar-cli 30.0.1: valocracy 25766 bytes, governor 11610, treasury 13458.
+# soroban-sdk 30.0.0 refuses to build with stellar-cli 28.1.0: "soroban-sdk requires stellar-cli v30.0.0+ to build a contract".

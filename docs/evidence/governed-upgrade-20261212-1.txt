@@ -1,0 +1,62 @@
+# Governed upgrade of instance A, 2026-12-12 (Valocracy 2.1.0 -> 2.2.0 through the Governor)
+# Part 1: stopped at cast_vote by CAATINGA_ADDRESS_ALIAS_UNRESOLVED (friction log F-30)
+=== 04:02:56Z state before
+name="Valocracy" total_supply=1 total_mana=5
+level_of_founder=1000 governor="C...REDACTED" treasury="C...REDACTED"
+treasury_total_shares="0"
+version="2.1.0" onchain=f7fee7df3f936ccc proposals=0
+=== 04:03:01Z 1/4 upload new valocracy wasm (7c8b47c274b9ec35)
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: a28a215ba683734aed23068cccebfe16a68e487ba98af6c9db2f1c7467fff2e0
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/a28a215ba683734aed23068cccebfe16a68e487ba98af6c9db2f1c7467fff2e0
+7c8b47c274b9ec35e28cd605bb3cd14517c685135f2f0898a742dfdd778ca8f8
+=== 04:03:08Z 2/4 propose valocracy.upgrade
+ℹ Network: testnet (flag)
+✔ Invoke complete
+ℹ Contract: governor
+ℹ Method: propose
+ℹ 1
+proposal_id=1 state=0
+proposal={"actions":[{"args":["7c8b47c274b9ec35e28cd605bb3cd14517c685135f2f0898a742dfdd778ca8f8"],"contract_id":"C...REDACTED","function":"upgrade"}],"against_votes":0,"creation_time":1797048196,"description":"Upgrade Valocracy to 2.2.0","end_time":1797048856,"executed":false,"for_votes":0,"id":1,"proposer":"G...REDACTED","start_time":1797048256,"total_mana_at_creation":5}
+=== 04:03:20Z wait for the voting delay (60 s)
+state=1
+=== 04:04:35Z 3/4 cast_vote for
+ℹ Network: testnet (flag)
+  ✖ Error
+  Method arg "support" looks like a CLI identity alias but could not be resolved to an Address.
+  Code: CAATINGA_ADDRESS_ALIAS_UNRESOLVED
+  Hint: expected Address (G...), got identity alias "true". If the value is a plain String arg, escape it with a leading backslash ("\true") or pass --no-resolve-aliases. Otherwise use ${source.address} or pass the resolved G... address.
+
+# Part 2: resumed with --no-resolve-aliases
+=== 04:04:44Z 3/4 cast_vote for (--no-resolve-aliases)
+ℹ Network: testnet (flag)
+✔ Invoke complete
+ℹ Contract: governor
+ℹ Method: cast_vote
+ℹ 999
+=== 04:04:52Z execute before the period ends (simulation only, must be refused)
+Error(Contract, #9)
+version="2.1.0"
+=== 04:04:52Z wait for the voting period (10 min)
+state=2
+=== 04:15:00Z 4/4 execute
+ℹ Network: testnet (flag)
+✔ Invoke complete
+ℹ Contract: governor
+ℹ Method: execute
+ℹ null
+=== 04:15:09Z verify
+name="Valocracy" total_supply=1 total_mana=5
+level_of_founder=1000 governor="C...REDACTED" treasury="C...REDACTED"
+treasury_total_shares="0"
+version="2.2.0" onchain=7c8b47c274b9ec35 expected=7c8b47c274b9ec35 state=4
+STATE: identical
+=== 04:15:15Z done
+
+=== Transactions (Horizon, testnet, operator account)
+upload   2026-12-12T04:03:06Z ledger 6204907 fee 43814725 stroops a28a215ba683734aed23068cccebfe16a68e487ba98af6c9db2f1c7467fff2e0
+propose  2026-12-12T04:03:16Z ledger 6204909 fee 2220133  stroops b1f89ba6f66c2bfd592429a6564b127d778e4504c338d4a34c5ca9261da2ef68
+vote     2026-12-12T04:04:51Z ledger 6204928 fee 480078   stroops ad09c4b4ffc7fbc11a88994127c6b9d885398d30b7bf90bc3ecb5bc5f53ace09
+execute  2026-12-12T04:15:06Z ledger 6205051 fee 8011     stroops c2b4f5c66384cae98bbbd3d98fdbbf4f41e3b191dae28893330101ebfae93e5e

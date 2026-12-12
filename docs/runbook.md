@@ -118,9 +118,31 @@ It does not trust the exit code of `ctg` for success (F-19). Measured locally ag
 
 What has **not** been run: the workflow itself on GitHub (it needs the environment and the secret), and a CI-built WASM matching a locally built hash across machines.
 
+## 8. Governed upgrade (the Governor contract is the authority)
+
+Run from `deploy/governed`. The Governor there is the `short-voting` build (60 s delay, 10 minutes of voting), for demonstration only; the release build takes 1 day and 7 days.
+
+1. Read and save the state, and `ctg read valocracy.version`.
+2. Upload the new WASM and keep its hash: `stellar contract upload --wasm <file> --source <identity> --network testnet`.
+3. Propose: `ctg invoke governor.propose -- --proposer <G...> --description "..." --actions '[{"contract_id":"<valocracy>","function":"upgrade","args":[{"bytes":"<hash>"}]}]'`.
+4. After the delay, vote: `ctg invoke governor.cast_vote --no-resolve-aliases -- --voter <G...> --proposal_id <n> --support true`. Without `--no-resolve-aliases` the boolean is read as an identity alias (F-30).
+5. After the voting period, when `get_proposal_state` is `2` (Succeeded): `ctg invoke governor.execute -- --proposal_id <n>`.
+6. Verify: same state, new `version()`, and the on-chain WASM hash (`stellar contract fetch`) equals the uploaded one.
+
+Executed on 2026-12-12: Valocracy went from `f7fee7df…` to `7c8b47c2…`, `version()` from 2.1.0 to 2.2.0, state identical; executing before the period ended was refused (`#9`). Evidence: `docs/evidence/governed-upgrade-20261212-1.txt`. `caatinga.artifacts.json` does not record this upgrade (F-31).
+
+## Known issues in Karn found while doing this
+
+Both block governance on a new deployment with the documented badge rarities. They are not fixed here.
+
+- **A founder cannot propose.** Mana is `5 + (level - 5) * remaining / 180 days`, rounded down, so level 100 is worth 100 only in the ledger of registration and 99 right after. `proposal_threshold` is 100.
+- **No badge can be minted.** `mint` deposits `rarity` shares in the Treasury, and the first deposit must be at least 1000 (`MIN_INITIAL_DEPOSIT`). Genesis does not go through the Treasury, so it starts with no shares.
+
+The governed instance sets the Founder badge rarity to 1000 so the founder can propose. That is a demonstration setting, not a fix. Evidence: `docs/evidence/instance-A-governance-deadlock-20261212-1.txt`.
+
 ## Not covered
 
 - Moving the deployed instance to the soroban-sdk 30 build. The local build now differs from what is recorded (`ctg doctor` shows it per contract); upgrading to it is a change of SDK major version and has not been rehearsed on testnet.
-- The **governed** upgrade (Governor contract as authority) needs a proposal, a vote and `execute`. The deployed Governor fixes a 1-day voting delay and a 7-day voting period, so it cannot be demonstrated on testnet within a short window without a code change.
+- A governed upgrade with the release voting windows (1 day and 7 days), and a governed rollback.
 - Mainnet. Nothing here was run on mainnet.
 - Data migration between contract versions with a changed storage layout.

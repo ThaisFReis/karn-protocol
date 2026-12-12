@@ -7,6 +7,12 @@ edition = "2021"
 crate-type = ["cdylib", "rlib"]
 doctest = false
 
+[features]
+# Testnet demonstration only. Shortens the default voting delay and period so a governed
+# upgrade can be shown within minutes. It is off by default and must never be enabled for
+# a deployment that holds real value.
+short-voting = []
+
 [dependencies]
 soroban-sdk = { workspace = true }
 

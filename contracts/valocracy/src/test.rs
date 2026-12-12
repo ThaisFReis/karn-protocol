@@ -203,10 +203,10 @@ fn test_version_is_read_from_code() {
     let contract_id = env.register_contract(None, ValocracyContract);
     let client = ValocracyContractClient::new(&env, &contract_id);
     // Available before initialization: it does not depend on storage.
-    assert_eq!(client.version(), String::from_str(&env, "2.1.0"));
+    assert_eq!(client.version(), String::from_str(&env, "2.2.0"));
 
     initialize_contract(&env, &client);
-    assert_eq!(client.version(), String::from_str(&env, "2.1.0"));
+    assert_eq!(client.version(), String::from_str(&env, "2.2.0"));
 }
 
 // ── Mana calculation tests (v2 formula) ──────────────────────────────────────

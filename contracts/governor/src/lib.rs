@@ -14,6 +14,9 @@ mod test;
 #[cfg(test)]
 mod test_krn03;
 
+#[cfg(test)]
+mod test_governed;
+
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, Address, BytesN, Env, IntoVal, String,
     Symbol, Vec,

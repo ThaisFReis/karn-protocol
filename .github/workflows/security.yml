@@ -31,7 +31,8 @@ jobs:
           key: ${{ runner.os }}-cargo-audit
 
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
+        # The cache restores only the binary, and `cargo install` refuses to overwrite it.
+        run: test -x ~/.cargo/bin/cargo-audit || cargo install cargo-audit --locked
 
       - name: Run security audit
         working-directory: contracts

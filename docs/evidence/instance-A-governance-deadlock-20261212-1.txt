@@ -1,0 +1,10 @@
+# Instance A, fresh deployment: governance is deadlocked, 2026-12-12T03:54:05Z (simulations only, no transaction)
+founder get_votes: 99   proposal_threshold: 100
+treasury.total_shares: "0"   (MIN_INITIAL_DEPOSIT = 1000; highest configured rarity = 100)
+--- governor.propose by the founder:
+❌ error: transaction simulation failed: HostError: Error(Contract, #8)
+    (GovernorError #8 = NoVotingPower)
+--- valocracy.mint of Community badge 61 to the founder:
+❌ error: transaction simulation failed: HostError: Error(Contract, #6)
+    (#6 comes from treasury.deposit: TreasuryError #6 = ZeroAmount, first deposit below minimum)
+--- mana at registration is 100 only in the same ledger: 5 + (100-5) * remaining/180d, rounded down

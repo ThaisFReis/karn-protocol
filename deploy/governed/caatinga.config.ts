@@ -2,7 +2,7 @@ import { defineConfig } from "@caatinga/core";
 
 // Instance A ("governed"): the upgrade authority stored in Valocracy and Treasury is the
 // Governor contract, as in production. `ctg upgrade` cannot sign for a contract, so an
-// upgrade here is a proposal: propose -> vote -> execute (see docs/runbook.md, section 6).
+// upgrade here is a proposal: propose -> vote -> execute (see docs/runbook.md, section 8).
 //
 // The Governor of this instance is built with the `short-voting` feature (60 s delay,
 // 10 minutes of voting) so the whole cycle fits in a demonstration. That WASM is built
@@ -22,7 +22,11 @@ const assetToken = process.env.KARN_ASSET_TOKEN ?? "UNSET_KARN_ASSET_TOKEN";
 const signerHex = process.env.KARN_SIGNER_HEX ?? "0".repeat(64);
 
 const VALOR_IDS = "[0, 1, 10, 11, 20, 21, 22, 60, 61, 70]";
-const VALOR_RARITIES = "[5, 100, 50, 50, 20, 30, 40, 10, 15, 75]";
+// The Founder badge (valor 1) is 1000 here, not 100, only for this demonstration.
+// With 100, mana is below the proposal threshold (100) one second after registration, and no
+// badge can be minted while the Treasury has no shares (first deposit minimum 1000), so
+// nothing could ever be proposed. Genesis does not go through the Treasury.
+const VALOR_RARITIES = "[5, 1000, 50, 50, 20, 30, 40, 10, 15, 75]";
 const VALOR_METADATAS =
   '["Member", "Founder", "Lideranca", "Guardian Mentor", "Learning Path", "Advanced Learning", "Expert Learning", "Community", "Active Community", "Governance"]';
 

@@ -251,6 +251,30 @@ Severity: **blocker** (cannot proceed without a workaround), **major** (workarou
 
 ---
 
+### F-30 · confirmed · major · `ctg invoke` treats the boolean `true` as an identity alias
+
+- **Command:** `ctg invoke governor.cast_vote --network testnet --source karn-ops -- --voter G... --proposal_id 1 --support true`
+- **Actual:** refused before sending, `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`: `expected Address (G...), got identity alias "true"`. `--support` is a `bool` in the contract.
+- **Cause (from source):** `resolve-method-args.ts` treats every string of 3+ characters in `[A-Za-z0-9_-]` as an identity alias, without looking at the parameter type.
+- **Impact:** the call failed in the middle of a governed upgrade, inside a time-limited voting window.
+- **Workaround:** `--no-resolve-aliases` (the hint names it, which helped).
+- **Not affected:** `--proposal_id 100` went through in both `ctg read` and `ctg invoke`.
+- **Suggestion:** resolve aliases only for parameters whose type in the contract spec is `Address`; at least never for `true`/`false`.
+
+### F-31 · confirmed · major · No Caatinga path for a governed upgrade
+
+- **Context:** the upgrade authority is a Governor contract, as in production, so the change goes propose, vote, execute.
+- **Actual:** `ctg upgrade` signs with `--source`, which cannot authorize for a contract. There is also no command that only uploads a WASM and returns its hash, which the proposal needs. Used `stellar contract upload`, then `ctg invoke` for `propose`, `cast_vote`, `execute`.
+- **Consequence:** `caatinga.artifacts.json` does not record the upgrade: it still shows the WASM hash from the deployment, and `ctg status`/`--expected-hash` have no record of the new one.
+- **Suggestion:** `ctg upload` (prints the hash), and a way to record an upgrade done outside `ctg upgrade`.
+
+### F-32 · confirmed · minor · Deploy and post-deploy reads pass on an instance whose governance is deadlocked
+
+- **Observed:** the first governed instance deployed and wired with all checks green, while no proposal could ever be created (a Karn defect, see the runbook). Read-only checks cannot see that.
+- **Suggestion:** allow a post-deploy check that simulates a write and expects success.
+
+---
+
 ## Template for new entries
 
 ```

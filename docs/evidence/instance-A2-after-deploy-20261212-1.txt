@@ -1,0 +1,6 @@
+# Instance A (governed, second deployment), 2026-12-12T03:59:36Z
+founder get_votes: 999
+valocracy.governor is the Governor contract: yes
+valocracy.treasury: matches
+name="Valocracy" total_supply=1 total_mana=5 version="2.1.0" proposals=0
+valocracy sha256=f7fee7df3f936ccc governor sha256=9a7762bb4bf6abfb

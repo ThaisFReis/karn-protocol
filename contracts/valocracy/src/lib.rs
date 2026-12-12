@@ -666,7 +666,7 @@ impl ValocracyContract {
         governor.require_auth();
 
         env.deployer()
-            .update_current_contract_wasm(new_wasm_hash.clone());
+            .update_current_contract(soroban_sdk::ContractExecutable::Wasm(new_wasm_hash.clone()));
 
         ContractUpgradedEvent { new_wasm_hash }.publish(&env);
 

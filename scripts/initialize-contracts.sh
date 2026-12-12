@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# OUTDATED (v1): does not work with the current contracts. See scripts/README.md.
+
 # Karn Protocol - Contract Initialization Script
 # Initializes all deployed contracts with configuration
 # Usage: ./initialize-contracts.sh [testnet|mainnet]

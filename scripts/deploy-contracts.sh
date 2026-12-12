@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# OUTDATED (v1): does not work with the current contracts. See scripts/README.md.
+
 # Karn Protocol - Contract Deployment Script
 # Deploys all three contracts (Valocracy, Governor, Treasury) to Stellar network
 # Usage: ./deploy-contracts.sh [testnet|mainnet]

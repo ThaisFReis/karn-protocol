@@ -1,0 +1,51 @@
+# ctg doctor + status, 2026-12-11, hand-written empty caatinga.artifacts.json
+ℹ Caatinga Doctor
+ℹ ✓ Node.js 24.14.1
+ℹ ✓ Stellar CLI 28.1.0 (1 warning)
+ℹ   ! STELLAR_CLI_UNTESTED_VERSION: Stellar CLI 28.1.0 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+ℹ ✓ @stellar/stellar-sdk 17.5.0 (1 warning)
+ℹ   ! STELLAR_SDK_UNTESTED_VERSION: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+ℹ ✓ rustc 1.97.1 (8bab26f4f 2026-07-14)
+ℹ ✓ wasm32v1-none target installed
+ℹ ✓ Project dependencies installed
+ℹ ✓ caatinga.config.ts found
+ℹ ✓ caatinga.artifacts.json found
+ℹ ✓ network testnet found
+ℹ ✓ source identity (skipped — no --source provided)
+ℹ Network: testnet (flag)
+ℹ Deploy coverage (testnet):
+ℹ ✗ valocracy
+ℹ   Run: npx ctg deploy valocracy --network testnet --source <identity>
+ℹ ✗ governor
+ℹ   Run: npx ctg deploy governor --network testnet --source <identity>
+ℹ ✗ treasury
+ℹ   Run: npx ctg deploy treasury --network testnet --source <identity>
+ℹ Advisory: not all configured contracts are deployed on testnet (valocracy, governor, treasury).
+ℹ Version matrix (minimum):
+ℹ   Stellar CLI: >= 23 (28 recommended)
+ℹ   @stellar/stellar-sdk: >= 13
+ℹ   soroban-sdk (from contract Cargo.toml):
+ℹ     valocracy: (not found in contracts/valocracy/Cargo.toml)
+ℹ     governor: (not found in contracts/governor/Cargo.toml)
+ℹ     treasury: (not found in contracts/treasury/Cargo.toml)
+ℹ Status: ready
+ℹ Production checklist: docs/production-readiness.md
+ℹ Known networks: testnet, mainnet
+doctor exit=0
+✔ Project: karn-protocol
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT   CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ─────────  ───────────  ─────────  ────────  ────────  ────
+ℹ valocracy  —            —          ✗         skipped   —
+ℹ governor   —            —          ✗         skipped   —
+ℹ treasury   —            —          ✗         skipped   —
+ℹ Bindings skipped (no frontend configured).
+ℹ   Add a frontend section to caatinga.config.ts:
+
+ℹ     frontend: {
+ℹ       bindingsOutput: "./src/contracts/generated"
+ℹ     }
+
+ℹ   Bindings are written to that directory, one subdirectory per contract.
+status exit=0

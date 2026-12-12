@@ -10,7 +10,7 @@ on:
     - cron: '0 0 * * 1'
 
 env:
-  STELLAR_CLI_VERSION: "28.1.0"
+  STELLAR_CLI_VERSION: "30.0.1"
 
 jobs:
   # ============ Rust Security ============
@@ -40,7 +40,18 @@ jobs:
           # RUSTSEC-2024-0436 is an "unmaintained" warning on paste via the Soroban toolchain deps.
           # Keep failing on other warnings/vulns, but ignore this until upstream removes the dependency.
           # RUSTSEC-2024-0388 is also an "unmaintained" warning via arkworks deps in soroban-env-host.
-          cargo audit --deny warnings --ignore RUSTSEC-2024-0436 --ignore RUSTSEC-2024-0388
+          #
+          # Advisories ignored below were checked against soroban-sdk 30.0.0 with
+          # `cargo tree --target wasm32v1-none -e normal -i <crate>@<version>`: none of
+          # these crates is in the contract WASM.
+          # RUSTSEC-2026-0387 (crypto-bigint 0.5.5) and RUSTSEC-2026-0620 (curve25519-dalek
+          # 4.1.3) come through soroban-env-host (k256, ed25519-dalek), the native host used
+          # by tests and simulation. RUSTSEC-2026-0543 (chrono 0.4.46, unmaintained) has no
+          # dependency path from the contracts and is only in Cargo.lock. Revisit when
+          # soroban-env-host moves to patched versions.
+          cargo audit --deny warnings \
+            --ignore RUSTSEC-2024-0436 --ignore RUSTSEC-2024-0388 \
+            --ignore RUSTSEC-2026-0387 --ignore RUSTSEC-2026-0620 --ignore RUSTSEC-2026-0543
 
   rust-outdated:
     name: Check Outdated Dependencies
@@ -230,9 +241,9 @@ jobs:
       - name: Build contracts
         working-directory: contracts
         run: |
-          cd valocracy && stellar contract build --release
-          cd ../governor && stellar contract build --release
-          cd ../treasury && stellar contract build --release
+          cd valocracy && stellar contract build
+          cd ../governor && stellar contract build
+          cd ../treasury && stellar contract build
 
       - name: Analyze WASM sizes
         run: |

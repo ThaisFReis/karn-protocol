@@ -1,0 +1,29 @@
+# state after deploy, reads only, 2026-12-11 (ids shortened)
+--- valocracy.name
+
+
+ℹ "Valocracy"
+--- valocracy.total_supply
+
+
+ℹ 1
+--- valocracy.governor
+
+
+ℹ "<operator>"
+--- valocracy.treasury
+
+
+ℹ "<treasury>"
+--- governor.valocracy
+
+
+ℹ "<valocracy>"
+--- governor.proposal_count
+
+
+ℹ 0
+--- treasury.valocracy
+
+
+ℹ "<valocracy>"

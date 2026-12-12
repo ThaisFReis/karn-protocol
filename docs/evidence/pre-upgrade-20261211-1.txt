@@ -1,0 +1,16 @@
+# before the upgrade: build, hash, simulated upload fee, state; 2026-12-11
+✔ Workspace built: /home/dalekthai/Documentos/Workspace/Karn/protocol/karn-protocol/contracts
+old wasm hash (artifacts): 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+new wasm hash (local build): f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf
+simulated upload fee: 50860142 stroops
+wasm size: 27618
+--- state before
+valocracy.name: ℹ "Valocracy"
+valocracy.total_supply: ℹ 1
+valocracy.governor: ℹ "<operator>"
+valocracy.treasury: ℹ "C...REDACTED"
+--- version() on the deployed (old) code:
+  tip: a similar subcommand exists: 'governor'
+Usage: stellar contract invoke --id <valocracy> --source-account karn-ops --send=no --network testnet -- [COMMAND]
+For more information, try '--help'.
+──────────────────────────────────────────────────

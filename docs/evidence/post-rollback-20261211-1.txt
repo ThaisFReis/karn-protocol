@@ -1,0 +1,20 @@
+# after the rollback, 2026-12-11
+valocracy.name: ℹ "Valocracy"
+valocracy.total_supply: ℹ 1
+valocracy.governor: ℹ "<operator>"
+valocracy.treasury: ℹ "<treasury>"
+governor.valocracy: ℹ "<valocracy>"
+treasury.valocracy: ℹ "<valocracy>"
+--- valocracy.version (must no longer exist):
+For more information, try '--help'.
+──────────────────────────────────────────────────
+--- ctg status --strict
+ℹ valocracy  CCVMK…P3BV   0c464390   ✓         skipped   —
+exit=0
+--- artifacts: wasmHash and history
+{"wasmHash":"0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da","history":[{"wasmHash":"0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da","reason":"upgrade","upgradeType":"in-place"},{"wasmHash":"f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf","reason":"upgrade","upgradeType":"in-place"}]}
+on-chain wasm sha256: 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+--- operator transactions (Horizon)
+2026-12-11T23:05:56Z ledger=6201341 ok=true fee=4447 hash=02f48da1a1e2deeba179d59c485aa7b24145b1e5080a1f2a2964a6658d3497e7
+2026-12-11T23:01:51Z ledger=6201292 ok=true fee=4447 hash=eaefaea11dcaa62376721307bc394258bc0d667a95c983e23b5c1fe62470e210
+2026-12-11T23:01:46Z ledger=6201291 ok=true fee=44228014 hash=a80ef9e14a7d49037e15cc66a1e59671adb2db7552a2a88f76bb2082f8ca89f3

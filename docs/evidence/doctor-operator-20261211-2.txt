@@ -1,0 +1,50 @@
+# deploy/operator: doctor, build, status; 2026-12-11
+ℹ Caatinga Doctor
+ℹ ✓ Node.js 24.14.1
+ℹ ✓ rustc 1.97.1 (8bab26f4f 2026-07-14)
+ℹ ✓ wasm32v1-none target installed
+ℹ ✓ Project dependencies installed
+ℹ ✓ caatinga.config.ts found
+ℹ ✓ caatinga.artifacts.json found
+ℹ ✓ network testnet found
+ℹ ✓ source identity (skipped — no --source provided)
+ℹ Network: testnet (flag)
+ℹ Deploy coverage (testnet):
+ℹ ✗ valocracy
+ℹ   Run: npx ctg deploy valocracy --network testnet --source <identity>
+ℹ ✗ governor
+ℹ   Run: npx ctg deploy governor --network testnet --source <identity>
+ℹ ✗ treasury
+ℹ   Run: npx ctg deploy treasury --network testnet --source <identity>
+ℹ Advisory: not all configured contracts are deployed on testnet (valocracy, governor, treasury).
+ℹ Post-deploy args (advisory):
+ℹ ✗ treasury.initialize arg "asset_token" = "UNSET_KARN_ASSET_TOKEN"
+ℹ   Use ${source.address} or a resolved G... address for "asset_token".
+ℹ Version matrix (minimum):
+ℹ   Stellar CLI: >= 23 (28 recommended)
+ℹ   @stellar/stellar-sdk: >= 13
+ℹ   soroban-sdk (from contract Cargo.toml):
+ℹ     valocracy: (not found in ../../contracts/valocracy/Cargo.toml)
+ℹ     governor: (not found in ../../contracts/governor/Cargo.toml)
+ℹ     treasury: (not found in ../../contracts/treasury/Cargo.toml)
+ℹ Status: ready
+ℹ Production checklist: docs/production-readiness.md
+ℹ Known networks: testnet, mainnet
+doctor exit=0
+✔ Workspace built: /home/dalekthai/Documentos/Workspace/Karn/protocol/karn-protocol/contracts
+ℹ   valocracy: ../../contracts/target/wasm32v1-none/release/valocracy.wasm
+ℹ   governor: ../../contracts/target/wasm32v1-none/release/governor.wasm
+ℹ   treasury: ../../contracts/target/wasm32v1-none/release/treasury.wasm
+⚠ 
+⚠ Next: npx ctg deploy valocracy --network testnet --source <identity>
+⚠ Next: npx ctg deploy governor --network testnet --source <identity>
+⚠ Next: npx ctg deploy treasury --network testnet --source <identity>
+build exit=0
+✔ Project: karn-protocol-operator
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT   CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ─────────  ───────────  ─────────  ────────  ────────  ────
+ℹ valocracy  —            —          ✗         skipped   —
+ℹ governor   —            —          ✗         skipped   —
+ℹ treasury   —            —          ✗         skipped   —

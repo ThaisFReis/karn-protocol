@@ -1,0 +1,25 @@
+# ctg deploy (full graph) in deploy/operator, source karn-ops, testnet, 2026-12-11
+started 2026-12-11T22:52:09Z
+ℹ Network: testnet (flag)
+✔ Deploy complete
+
+ℹ [deployed] valocracy
+ℹ   Contract ID: C...REDACTED
+ℹ [deployed] governor
+ℹ   Contract ID: C...REDACTED
+ℹ [deployed] treasury
+ℹ   Contract ID: C...REDACTED
+ℹ Artifacts updated: caatinga.artifacts.json
+⚠ Deploy succeeded, but post-deploy wiring failed.
+⚠   Verification failed for "valocracy.name". (CAATINGA_POST_DEPLOY_VERIFY_FAILED)
+⚠   Hint: Expected "Valocracy" but got ""Valocracy"".
+
+ℹ Recover with:
+ℹ   npx ctg wire --network testnet --source karn-ops
+
+ℹ Bindings skipped (no frontend configured).
+
+real	1m3,130s
+user	0m2,708s
+sys	0m1,172s
+exit=0

@@ -1,0 +1,39 @@
+# CI verification scripts against the live operator instance, 2026-12-11 (after fixing the --expect read)
+=== 1. verify-upgrade --check-only, expected = live hash (must pass)
+== before
+valocracy.name: "Valocracy"
+valocracy.symbol: "VALOR"
+valocracy.total_supply: 1
+valocracy.governor: "<operator>"
+valocracy.treasury: "<treasury>"
+governor.valocracy: "<valocracy>"
+governor.proposal_count: 0
+treasury.valocracy: "<valocracy>"
+treasury.governor: "<operator>"
+== upgrade skipped (--check-only)
+== after
+valocracy.name: "Valocracy"
+valocracy.symbol: "VALOR"
+valocracy.total_supply: 1
+valocracy.governor: "<operator>"
+valocracy.treasury: "<treasury>"
+governor.valocracy: "<valocracy>"
+governor.proposal_count: 0
+treasury.valocracy: "<valocracy>"
+treasury.governor: "<operator>"
+state identical across the upgrade
+on-chain wasm sha256: 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+expected: valocracy.total_supply: 1
+expected: valocracy.name: "Valocracy"
+VERIFIED
+exit=0
+
+=== 2. expected = a different hash (must fail with exit 2)
+on-chain wasm sha256: 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+FAIL: the code on the network (0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da) is not the expected build (f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf)
+exit=2
+
+=== 3. expectation that does not hold (must fail with exit 3)
+on-chain wasm sha256: 0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da
+FAIL: expected 'valocracy.total_supply: 99' but got 'valocracy.total_supply: 1'
+exit=3

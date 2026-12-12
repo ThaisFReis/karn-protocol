@@ -1,0 +1,24 @@
+# Caatinga 3.14.2 with Stellar CLI 30.0.1 (isolated HOME), 2026-12-11
+stellar 28.1.0 (c0f4d0da891bbf214c08b8c5035ae6db80e9a3bd)
+--- ctg doctor
+Warning: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+  Pin Stellar CLI to the last-tested version, or update Caatinga after re-running the parser fixtures.
+ℹ ✓ Stellar CLI 30.0.1 (1 warning)
+ℹ   ! STELLAR_CLI_UNTESTED_VERSION: Stellar CLI 30.0.1 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+ℹ ✓ rustc 1.97.1 (8bab26f4f 2026-07-14)
+ℹ ✗ treasury.initialize arg "asset_token" = "UNSET_KARN_ASSET_TOKEN"
+ℹ ✗ valocracy — local f7fee7df vs artifact 0c464390
+ℹ ✗ governor — local 32dd11f1 vs artifact 7e5853e7
+ℹ ✗ treasury — local 064dc4c4 vs artifact 00b3ccaf
+ℹ   Stellar CLI: >= 23 (28 recommended)
+ℹ Status: ready
+--- ctg build
+✔ Workspace built: /home/dalekthai/Documentos/Workspace/Karn/protocol/karn-protocol/contracts
+ℹ   valocracy: ../../contracts/target/wasm32v1-none/release/valocracy.wasm
+ℹ   governor: ../../contracts/target/wasm32v1-none/release/governor.wasm
+ℹ   treasury: ../../contracts/target/wasm32v1-none/release/treasury.wasm
+--- ctg smoke
+✔ valocracy.name
+✔ valocracy.total_supply
+✔ governor.valocracy
+✔ Smoke passed (3 reads)

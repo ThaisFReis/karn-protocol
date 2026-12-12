@@ -14,7 +14,7 @@ cd "$ROOT_DIR"
 
 echo "[scan-sensitive] scanning for Stellar identifiers (C*/G*/S*)..."
 
-PATTERN='\\b[CGS][A-Z0-9]{55}\\b'
+PATTERN='\b[CGS][A-Z0-9]{55}\b'
 
 # Grep include set: tune here if needed.
 INCLUDES=(
@@ -34,6 +34,12 @@ INCLUDES=(
   '--include=*.env.*'
   '--include=.env*'
   '--include=Dockerfile*'
+)
+
+# Deployment artifacts are public by design: they record the contract IDs that Caatinga
+# resolves at run time. Account addresses and secrets must still never appear anywhere.
+EXCLUDE_FILES=(
+  '--exclude=caatinga.artifacts.json'
 )
 
 EXCLUDE_DIRS=(
@@ -57,7 +63,7 @@ EXCLUDE_DIRS=(
 # - If you want to block those too, remove the grep -v line below.
 
 set +e
-matches="$(grep -RInE "${INCLUDES[@]}" "${EXCLUDE_DIRS[@]}" "$PATTERN" . 2>/dev/null | grep -vE '\\b[CGS]A{55}\\b')"
+matches="$(grep -RInE "${INCLUDES[@]}" "${EXCLUDE_FILES[@]}" "${EXCLUDE_DIRS[@]}" "$PATTERN" . 2>/dev/null | grep -vE '\b[CGS]A{55}\b')"
 status=$?
 set -e
 

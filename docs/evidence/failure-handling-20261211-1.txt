@@ -1,0 +1,21 @@
+# failure handling, 2026-12-11
+=== ctg upgrade with an --expected-hash that is not the local build (must refuse before sending)
+last operator tx before: 02f48da1a1e2…
+ℹ Network: testnet (flag)
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Local WASM hash "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da" does not match --expected-hash "1111111111111111111111111111111111111111111111111111111111111111".
+  Code: CAATINGA_INVALID_CONFIG
+  Hint: Rebuild the contract or pass the correct --expected-hash value.
+──────────────────────────────────────────────────
+exit=1
+last operator tx after:  02f48da1a1e2…
+no transaction was sent
+
+=== export-ci-identity (secret never printed)
+exporting 1 identity file (karn-ops); nothing else
+base64 length: 408
+entry: ./
+entry: ./identity/
+entry: ./identity/karn-ops.toml

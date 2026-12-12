@@ -1,0 +1,23 @@
+# ctg doctor --network testnet, 2026-12-11, after root package.json + @caatinga/cli 3.14.2
+ℹ Caatinga Doctor
+
+ℹ ✓ Node.js 24.14.1
+ℹ ✓ Stellar CLI 28.1.0 (1 warning)
+ℹ   ! STELLAR_CLI_UNTESTED_VERSION: Stellar CLI 28.1.0 is newer than the last-tested 28.0.0; proceeding without compatibility guarantees.
+ℹ ✓ @stellar/stellar-sdk 17.5.0 (1 warning)
+ℹ   ! STELLAR_SDK_UNTESTED_VERSION: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+ℹ ✓ rustc 1.97.1 (8bab26f4f 2026-07-14)
+ℹ ✓ wasm32v1-none target installed
+ℹ ✓ Project dependencies installed
+ℹ ✓ caatinga.config.ts found
+ℹ ✗ caatinga.artifacts.json not found or invalid
+ℹ ✓ network testnet found
+ℹ ✓ source identity (skipped — no --source provided)
+
+ℹ Fix:
+ℹ Run npx ctg init, or restore a valid caatinga.artifacts.json file.
+
+ℹ Status: blocked
+ℹ Production checklist: docs/production-readiness.md
+ℹ Known networks: testnet, mainnet
+exit=1

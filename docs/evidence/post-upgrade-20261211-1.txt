@@ -1,0 +1,46 @@
+# after the upgrade, reads only, 2026-12-11
+valocracy.name: ℹ "Valocracy"
+valocracy.total_supply: ℹ 1
+valocracy.governor: ℹ "<operator>"
+valocracy.treasury: ℹ "<treasury>"
+valocracy.version: ℹ "2.1.0"
+governor.valocracy: ℹ "<valocracy>"
+treasury.valocracy: ℹ "<valocracy>"
+--- ctg inspect valocracy
+ℹ Network: testnet (flag)
+ℹ Inspect: valocracy
+ℹ Contract ID: <valocracy>
+ℹ Artifact WASM hash: f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf
+ℹ Deployed at: 2026-12-11T23:01:52.897Z
+ℹ History entries: 1
+ℹ On-chain: reachable — Contract interface reachable on network.
+ℹ Local WASM: matches artifact
+ℹ   Local hash: f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf
+--- ctg status --strict
+ℹ valocracy  CCVMK…P3BV   f0cd29fa   ✓         skipped   —
+ℹ governor   CBUWA…3V4U   7e5853e7   ✓         skipped   —
+ℹ treasury   CBZMV…S4XI   00b3ccaf   ✓         skipped   —
+exit=0
+--- artifacts history (valocracy)
+{
+  "wasmHash": "f0cd29fa811a8bb41bf6025c9e877009eabdbbebcf61cd73bc2849690ae020bf",
+  "upgradeStrategy": "in-place",
+  "history": [
+    {
+      "contractId": "<valocracy>",
+      "wasmHash": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da",
+      "deployedAt": "2026-12-11T22:52:22.171Z",
+      "supersededAt": "2026-12-11T23:01:52.911Z",
+      "reason": "upgrade",
+      "upgradeType": "in-place",
+      "metadata": {
+        "gitCommit": "452d0daf5bfa8b1ad69db4e376d5fa2a91e90742",
+        "rustcVersion": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+        "caatingaVersion": "3.14.2",
+        "network": "testnet",
+        "timestamp": "2026-12-11T22:52:22.166Z",
+        "checksum": "0c464390dae3be41e7116aa7a62e8ae98a9dd1c62d0c554e110a4b02ece3e0da"
+      }
+    }
+  ]
+}

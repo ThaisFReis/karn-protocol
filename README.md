@@ -6,21 +6,44 @@
 [![npm version](https://img.shields.io/npm/v/@karn_lat/protocol-sdk.svg?style=flat&color=purple)](https://www.npmjs.com/package/@karn_lat/protocol-sdk)
 [![npm downloads](https://img.shields.io/npm/dm/@karn_lat/protocol-sdk.svg?style=flat&color=purple)](https://www.npmjs.com/package/@karn_lat/protocol-sdk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Security: Hardened](https://img.shields.io/badge/Security-Hardened-green.svg)](docs/SECURITY_HARDENING.md)
-[![Tests: 53 Passing](https://img.shields.io/badge/Tests-53%20passing-brightgreen.svg)](docs/reports/TESTING_SUMMARY.md)
+[![CI](https://github.com/ThaisFReis/karn-protocol/actions/workflows/ci.yml/badge.svg)](https://github.com/ThaisFReis/karn-protocol/actions/workflows/ci.yml)
 [![Stellar: Soroban](https://img.shields.io/badge/Stellar-Soroban-blue.svg)](https://soroban.stellar.org)
+
+---
+
+## Operations: deploy, upgrade, recover
+
+The contracts are deployed and upgraded with [Caatinga](https://github.com/Dione-b/caatinga). Everything below ran on testnet, with logs in the repository.
+
+| What | How | Result |
+|------|-----|--------|
+| Deploy and wiring | `ctg deploy` with post-deploy hooks | Three contracts and three `initialize` calls |
+| Upgrade | `ctg upgrade`, signed by an operator account | State unchanged, on-chain WASM hash checked |
+| Rollback | `ctg upgrade` to the previous WASM, rebuilt from its commit | Hash matched the original |
+| Governed upgrade | `propose`, `cast_vote`, `execute` through the Governor | Valocracy 2.1.0 to 2.2.0, state unchanged |
+
+- [Recovery runbook](docs/runbook.md): procedures, and which of them were executed or only read from code
+- [Friction log](docs/caatinga/friction-log.md): what worked and what did not while using Caatinga
+- [Evidence](docs/evidence/): command logs and transaction hashes
+- [`deploy/operator`](deploy/operator/) and [`deploy/governed`](deploy/governed/): the two Caatinga projects
+
+### Known issues
+
+Two issues block governance on a new deployment with the documented badge rarities. They are **not fixed yet**:
+
+1. A founder cannot create a proposal: mana is 99 right after registration and `proposal_threshold` is 100.
+2. No badge can be minted while the Treasury has no shares, because the first deposit must be at least 1000.
+
+Details in the [runbook](docs/runbook.md#known-issues-in-karn-found-while-doing-this).
 
 ---
 
 ## Installation
 
+The SDK is published on npm. Check [`sdk/`](sdk/) for the version of the contracts it targets.
+
 ```bash
 npm install @karn_lat/protocol-sdk
-```
-
-Or with yarn:
-```bash
-yarn add @karn_lat/protocol-sdk
 ```
 
 ---
@@ -66,11 +89,10 @@ Karn Protocol is **open-source governance infrastructure** that replaces plutocr
 - Built-in scholarship system
 - No individual access, only collective decisions
 
-### 🔐 Security Hardened
-- ✅ All 5 security vulnerabilities resolved
-- ✅ 53 tests passing (100% coverage on fixes)
-- ✅ Industry-standard best practices
-- ✅ Ready for external audit
+### 🔐 Security
+- Findings KRN-01 to KRN-05 of the [security review](docs/reports/SECURITY_AUDIT_REPORT.md) are resolved
+- No external audit yet
+- See [Known issues](#known-issues)
 
 ---
 
@@ -120,53 +142,34 @@ Karn Protocol consists of **3 modular smart contracts**:
 ## Quick Start
 
 ### Prerequisites
-```bash
-# Install Stellar CLI
-cargo install --locked stellar-cli --features opt
 
-# Install Rust
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+- Rust, with the version pinned in [`rust-toolchain.toml`](rust-toolchain.toml) (`rustup` installs it and the `wasm32v1-none` target)
+- [Stellar CLI](https://developers.stellar.org/docs/tools/cli) **30.0.0 or newer** (required by `soroban-sdk` 30)
+- Node.js (tested with 24), for Caatinga
 
-# Add WASM target
-rustup target add wasm32-unknown-unknown
-```
+### Build and test
 
-### Build Contracts
 ```bash
 cd contracts
 stellar contract build
-```
-
-### Run Tests
-```bash
-# All contracts
 cargo test
-
-# Specific contract
-cargo test -p valocracy
-cargo test -p governor
-cargo test -p treasury
 ```
 
-### Deploy to Testnet
+### Deploy to testnet
+
 ```bash
-# Deploy Valocracy
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/valocracy.wasm \
-  --network testnet
+stellar keys generate my-operator --network testnet --fund
 
-# Deploy Governor
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/governor.wasm \
-  --network testnet
-
-# Deploy Treasury
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/treasury.wasm \
-  --network testnet
+cd deploy/operator
+npm ci
+export KARN_ASSET_TOKEN=$(stellar contract id asset --asset native --network testnet)
+# The repository's caatinga.artifacts.json records an existing deployment.
+# Start from an empty one for a new deployment:
+cp ../../caatinga.artifacts.json caatinga.artifacts.json
+npx ctg deploy --network testnet --source my-operator
 ```
 
-**Full deployment guide:** [docs/guides/CUSTOMIZATION_DEPLOYMENT_GUIDE.md](docs/guides/CUSTOMIZATION_DEPLOYMENT_GUIDE.md)
+This instance stores the operator account as upgrade authority. For the Governor as authority, see [section 8 of the runbook](docs/runbook.md). The WASM hash depends on the tool versions: read [section 0](docs/runbook.md) before upgrading or rolling back.
 
 ---
 
@@ -202,41 +205,19 @@ stellar contract deploy \
 
 ## Project Status
 
-### ✅ Completed
+### Done
 
-**Smart Contracts:**
-- ✅ Valocracy contract (identity, badges, Mana)
-- ✅ Governor contract (proposals, voting)
-- ✅ Treasury contract (governance-controlled vault)
+- Valocracy, Governor and Treasury contracts, with 76 tests passing
+- CI on GitHub Actions
+- Testnet deployment, upgrade, rollback and governed upgrade (see [Operations](#operations-deploy-upgrade-recover))
 
-**Security:**
-- ✅ All 5 vulnerabilities resolved (KRN-01 to KRN-05)
-- ✅ 53 tests passing (100% on security fixes)
-- ✅ Industry best practices implemented
-- ✅ Comprehensive security documentation
+### Next
 
-**Documentation:**
-- ✅ Complete API reference
-- ✅ Deployment guides
-- ✅ Architecture documentation
-- ✅ Security hardening guide
-
-### 🔜 Next Steps
-
-**Immediate:**
-- [ ] External security audit
-- [ ] Testnet deployment & monitoring
-- [ ] Frontend integration testing
-
-**Short-term:**
-- [ ] Bug bounty program
-- [ ] Community testing
-- [ ] Performance optimization
-
-**Long-term:**
-- [ ] Mainnet deployment
-- [ ] SDK client libraries (JS/Python)
-- [ ] Governance UI toolkit
+- Fix the two [known issues](#known-issues)
+- External security audit
+- Frontend integration testing
+- Bug bounty and community testing
+- Mainnet deployment
 
 ---
 
@@ -263,11 +244,11 @@ Volunteers and contributors gain voice through verified impact, not donations.
 
 | Feature | Technology | Details |
 |---------|-----------|---------|
-| **Blockchain** | Stellar (Soroban) | Testnet deployed, Mainnet ready |
-| **Language** | Rust | Soroban SDK v21.7.7 |
+| **Blockchain** | Stellar (Soroban) | Testnet; not on mainnet |
+| **Language** | Rust | `soroban-sdk` 30.0.0 |
 | **Architecture** | 3 modular contracts | Can be used independently |
-| **Security** | Hardened | All vulnerabilities resolved |
-| **Tests** | 53 passing | 100% coverage on fixes |
+| **Security** | Security review | No external audit; see known issues |
+| **Tests** | `cargo test` | 76 passing, 11 ignored |
 | **License** | MIT | Fully open source |
 
 ---
@@ -393,7 +374,7 @@ A: Your voting power decays linearly over 180 days. You'll maintain a minimum fl
 A: Yes! The contracts are modular. Use Valocracy alone for identity, or combine all three for full governance.
 
 **Q: Is this production ready?**
-A: Contracts are security-hardened with all vulnerabilities resolved. We recommend external audit before mainnet deployment.
+A: No. It has not had an external audit, and two [known issues](#known-issues) block governance on a new deployment.
 
 **Q: What blockchain networks are supported?**
 A: Stellar Soroban (Testnet currently). Mainnet deployment planned after external audit.

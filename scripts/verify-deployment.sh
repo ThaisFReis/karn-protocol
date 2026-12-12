@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# OUTDATED (v1): does not work with the current contracts. See scripts/README.md.
+
 # Karn Protocol - Deployment Verification Script
 # Verifies that all contracts and services are working correctly
 # Usage: ./verify-deployment.sh [testnet|mainnet]

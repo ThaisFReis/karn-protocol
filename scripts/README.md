@@ -2,6 +2,11 @@
 
 Automated scripts for deploying and managing Karn Protocol infrastructure.
 
+> **Outdated: these deployment scripts were written for v1 and do not work with the current contracts.**
+> `initialize-contracts.sh` passes parameters that no longer exist, and `deploy-contracts.sh` expects the old
+> `wasm32-unknown-unknown` output. Use the Caatinga projects in [`deploy/`](../deploy/) and the
+> [runbook](../docs/runbook.md) instead. `setup-dev.sh` was not reviewed.
+
 ## Table of Contents
 
 - [Overview](#overview)

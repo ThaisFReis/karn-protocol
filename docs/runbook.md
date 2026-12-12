@@ -104,7 +104,7 @@ If the old key is **lost** before step 2, the instance can no longer be upgraded
 - CI that signs needs the identity as a secret, and **`ctg identity export` is not safe for that**: it archives the whole Stellar CLI config directory, so every identity on the machine would go into the secret (friction log F-25). Use `scripts/ops/export-ci-identity.sh <identity>`, which builds a directory with that single identity first (checked by `scripts/ops/test-export-ci-identity.sh`, which runs in CI). Store the output as `CAATINGA_CI_STELLAR_CONFIG_B64` in the `testnet-operator` environment and add required reviewers to that environment. Rotate it by exporting again after a key change (section 5).
 - Never print an identity's secret to a log. Use addresses in evidence only after redaction (the files in `docs/evidence/` have them replaced).
 
-## 7. Upgrade from CI (workflow written, not yet run on GitHub)
+## 7. Upgrade from CI (check-only run on GitHub; no upgrade sent from CI)
 
 `.github/workflows/ops-upgrade.yml` is manual (`workflow_dispatch`) and never runs on push or pull request. Inputs: the contract, the sha256 the live code must have afterwards, `check_only` (default true) and an optional expectation such as `valocracy.version: "2.1.0"`. It runs `scripts/ops/verify-upgrade.sh`, which:
 
@@ -116,7 +116,9 @@ If the old key is **lost** before step 2, the instance can no longer be upgraded
 
 It does not trust the exit code of `ctg` for success (F-19). Measured locally against the live instance on 2026-12-11, read-only: it passed with the live hash, failed with exit 2 for a different hash, and failed with exit 3 for a wrong expectation (`docs/evidence/ci-scripts-20261211-1.txt`). `ctg upgrade` with an `--expected-hash` that is not the local build is refused with `CAATINGA_INVALID_CONFIG` and sends nothing (`docs/evidence/failure-handling-20261211-1.txt`).
 
-What has **not** been run: the workflow itself on GitHub (it needs the environment and the secret), and a CI-built WASM matching a locally built hash across machines.
+Run on GitHub on 2026-12-12 with `check_only` on `valocracy`: state identical and the live hash `0c464390…` as expected ([run](https://github.com/ThaisFReis/karn-protocol/actions/runs/49033427426)). It read only and sent no transaction.
+
+What has **not** been run: an upgrade sent from the workflow (`check_only` false), and a CI-built WASM matching a locally built hash across machines.
 
 ## 8. Governed upgrade (the Governor contract is the authority)
 
